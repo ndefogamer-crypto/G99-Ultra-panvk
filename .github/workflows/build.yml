@@ -71,7 +71,11 @@ jobs:
             -Dandroid-stub=true \
             -Dgallium-drivers= \
             -Dvulkan-drivers=panfrost \
-            -Dshader-cache=enabled \
+            -Dllvm=disabled \
+            -Dzstd=disabled \
+            -Dexpat=disabled \
+            -Dlibunwind=disabled \
+            -Dshader-cache=disabled \
             -Dbuildtype=release \
             -Dstrip=true
           ninja -C build-android src/panfrost/vulkan/libvulkan_panfrost.so
