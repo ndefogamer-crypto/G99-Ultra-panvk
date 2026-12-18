@@ -15,7 +15,7 @@ jobs:
       - name: Install Mesa Build Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build python3-mako python3-yaml glslang-tools zip flex bison
+          sudo apt-get install -y meson ninja-build pkg-config python3-mako python3-yaml python3-ply glslang-tools zip flex bison git
 
       - name: Create Android Cross-File Using Pre-Installed NDK
         run: |
@@ -26,6 +26,7 @@ jobs:
           cpp = '${NDK_BIN}/aarch64-linux-android28-clang++'
           ar = '${NDK_BIN}/llvm-ar'
           strip = '${NDK_BIN}/llvm-strip'
+          pkg-config = '/usr/bin/pkg-config'
 
           [host_machine]
           system = 'android'
@@ -34,11 +35,25 @@ jobs:
           endian = 'little'
           EOF
 
+      - name: Build Android libdrm Dependency
+        run: |
+          git clone --depth 1 https://freedesktop.org libdrm-src
+          meson setup build-drm libdrm-src \
+            --cross-file android-aarch64.txt \
+            --prefix=/opt/android-deps \
+            -Dintel=disabled -Dradeon=disabled -Damdgpu=disabled \
+            -Dnouveau=disabled -Dvmwgfx=disabled -Domap=disabled \
+            -Dexynos=disabled -Dfreedreno=disabled -Dtegra=disabled \
+            -Dvc4=disabled -Detnaviv=disabled -Dvalgrind=disabled \
+            -Dtests=false -Dman-pages=disabled
+          sudo ninja -C build-drm install
+
       - name: Configure & Compile PanVK with Meson
+        env:
+          PKG_CONFIG_LIBDIR: /opt/android-deps/lib/pkgconfig
         run: |
           meson setup build-android \
             --cross-file android-aarch64.txt \
-            --force-fallback-for=libdrm \
             -Dplatforms=android \
             -Dplatform-sdk-version=28 \
             -Dandroid-stub=true \
@@ -73,3 +88,4 @@ jobs:
         with:
           name: G99_Ultra_Universal_PanVK
           path: G99_Ultra_Universal_PanVK.zip
+
