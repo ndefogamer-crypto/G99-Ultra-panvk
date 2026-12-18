@@ -44,6 +44,7 @@
 #include "panvk_instance.h"
 #include "panvk_physical_device.h"
 #include "panvk_wsi.h"
+#include "g99_auto_profile.h"
 
 #include "pan_afbc.h"
 #include "pan_compiler.h"
@@ -603,6 +604,19 @@ panvk_physical_device_init(struct panvk_physical_device *device,
    /* pipeline binary props rely on disk cache init state */
    panvk_arch_dispatch(arch, get_physical_device_properties, instance, device,
                        &device->vk.properties);
+
+     /* G99 Ultra Universal Auto-Profile Hook (Zero-Wahala PC & Emulator Switcher) */
+     const char *vk_app_name = instance->vk.app_info.app_name;
+     const char *vk_engine_name = instance->vk.app_info.engine_name;
+     G99DeviceProfile g99_prof = g99_detect_profile_with_vk(vk_app_name, vk_engine_name);
+
+   if (g99_prof.type == PROFILE_PC_DXVK) {
+      device->vk.properties.vendorID = g99_prof.vendor_id;
+      device->vk.properties.deviceID = g99_prof.device_id;
+      snprintf(device->vk.properties.deviceName,
+               sizeof(device->vk.properties.deviceName),
+               "%s", g99_prof.device_name);
+   }
 
    device->vk.supported_sync_types = device->sync_types;
 

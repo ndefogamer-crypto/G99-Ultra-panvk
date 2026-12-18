@@ -1,0 +1,74 @@
+name: Build G99 Ultra Universal PanVK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-driver:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Mesa Build Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build python3-mako python3-yaml glslang-tools zip flex bison
+
+      - name: Create Android Cross-File Using Pre-Installed NDK
+        run: |
+          NDK_BIN="${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          cat <<EOF > android-aarch64.txt
+          [binaries]
+          c = '${NDK_BIN}/aarch64-linux-android28-clang'
+          cpp = '${NDK_BIN}/aarch64-linux-android28-clang++'
+          ar = '${NDK_BIN}/llvm-ar'
+          strip = '${NDK_BIN}/llvm-strip'
+
+          [host_machine]
+          system = 'android'
+          cpu_family = 'aarch64'
+          cpu = 'armv8-a'
+          endian = 'little'
+          EOF
+
+      - name: Configure & Compile PanVK with Meson
+        run: |
+          meson setup build-android \
+            --cross-file android-aarch64.txt \
+            -Dplatforms=android \
+            -Dplatform-sdk-version=28 \
+            -Dandroid-stub=true \
+            -Dgallium-drivers= \
+            -Dvulkan-drivers=panfrost \
+            -Dshader-cache=enabled \
+            -Dbuildtype=release \
+            -Dstrip=true
+          ninja -C build-android src/panfrost/vulkan/libvulkan_panfrost.so
+
+      - name: Package Adrenotools Driver ZIP
+        run: |
+          mkdir -p out_driver
+          cp build-android/src/panfrost/vulkan/libvulkan_panfrost.so out_driver/libvulkan_panfrost.so
+          cat <<EOF > out_driver/meta.json
+          {
+            "schemaVersion": 1,
+            "name": "G99 Ultra Universal PanVK",
+            "description": "Resolution-respecting HyperOS-hardened Mali-G57 MC2 driver with zero-wahala auto-profiles.",
+            "author": "ndefogamer-crypto",
+            "packageVersion": "1.0-Universal",
+            "vendor": "ARM / Mesa PanVK",
+            "driverVersion": "Universal-G99-Edition",
+            "minApi": 28,
+            "libraryName": "libvulkan_panfrost.so"
+          }
+          EOF
+          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK.zip meta.json libvulkan_panfrost.so
+
+      - name: Upload Driver ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: G99_Ultra_Universal_PanVK
+          path: G99_Ultra_Universal_PanVK.zip
