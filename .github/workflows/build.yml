@@ -15,11 +15,36 @@ jobs:
       - name: Install Mesa Build Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config python3-mako python3-yaml python3-ply glslang-tools zip flex bison git
+          sudo apt-get install -y meson ninja-build pkg-config libdrm-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison
 
-      - name: Create Android Cross-File Using Pre-Installed NDK
+      - name: Create Android Cross-File & Link Host DRM Headers
         run: |
           NDK_BIN="${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p /opt/android-drm/include /opt/android-drm/lib/pkgconfig
+          cp -r /usr/include/libdrm /opt/android-drm/include/
+          cp /usr/include/xf86drm*.h /opt/android-drm/include/
+          ${NDK_BIN}/aarch64-linux-android28-clang -shared -x c - -o /opt/android-drm/lib/libdrm.so << 'EOF'
+          int drmIoctl(int fd, unsigned long req, void *arg) { return -1; }
+          int drmGetDevice2(int fd, unsigned int flags, void **device) { return -1; }
+          void drmFreeDevice(void **device) {}
+          int drmGetDevices2(unsigned int flags, void **devices, int max) { return 0; }
+          void drmFreeDevices(void **devices, int count) {}
+          int drmGetNodeTypeFromFd(int fd) { return 0; }
+          char *drmGetRenderDeviceNameFromFd(int fd) { return 0; }
+          char *drmGetPrimaryDeviceNameFromFd(int fd) { return 0; }
+          void *drmGetVersion(int fd) { return 0; }
+          void drmFreeVersion(void *v) {}
+          EOF
+          cat <<EOF > /opt/android-drm/lib/pkgconfig/libdrm.pc
+          prefix=/opt/android-drm
+          libdir=\${prefix}/lib
+          includedir=\${prefix}/include
+          Name: libdrm
+          Description: Userspace interface to kernel DRM services
+          Version: 2.4.124
+          Libs: -L\${libdir} -ldrm
+          Cflags: -I\${includedir} -I\${includedir}/libdrm
+          EOF
           cat <<EOF > android-aarch64.txt
           [binaries]
           c = '${NDK_BIN}/aarch64-linux-android28-clang'
@@ -35,22 +60,9 @@ jobs:
           endian = 'little'
           EOF
 
-      - name: Build Android libdrm Dependency
-        run: |
-          git clone --depth 1 https://freedesktop.org libdrm-src
-          meson setup build-drm libdrm-src \
-            --cross-file android-aarch64.txt \
-            --prefix=/opt/android-deps \
-            -Dintel=disabled -Dradeon=disabled -Damdgpu=disabled \
-            -Dnouveau=disabled -Dvmwgfx=disabled -Domap=disabled \
-            -Dexynos=disabled -Dfreedreno=disabled -Dtegra=disabled \
-            -Dvc4=disabled -Detnaviv=disabled -Dvalgrind=disabled \
-            -Dtests=false -Dman-pages=disabled
-          sudo ninja -C build-drm install
-
       - name: Configure & Compile PanVK with Meson
         env:
-          PKG_CONFIG_LIBDIR: /opt/android-deps/lib/pkgconfig
+          PKG_CONFIG_LIBDIR: /opt/android-drm/lib/pkgconfig
         run: |
           meson setup build-android \
             --cross-file android-aarch64.txt \
@@ -88,4 +100,3 @@ jobs:
         with:
           name: G99_Ultra_Universal_PanVK
           path: G99_Ultra_Universal_PanVK.zip
-
