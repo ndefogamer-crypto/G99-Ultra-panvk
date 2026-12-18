@@ -12,10 +12,20 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Mesa Build Tools
+      - name: Install Mesa Build Tools & Host CLC
         run: |
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config libdrm-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison
+          sudo apt-get install -y meson ninja-build pkg-config libdrm-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison llvm-dev libclang-dev libclc-dev spirv-tools libspirv-llvm-translator-dev
+
+      - name: Build Host mesa_clc Tool
+        run: |
+          meson setup build-host \
+            -Dgallium-drivers= \
+            -Dvulkan-drivers= \
+            -Dmesa-clc=enabled \
+            -Dinstall-mesa-clc=true \
+            --prefix=/usr/local
+          sudo ninja -C build-host install
 
       - name: Create Android Cross-File & Link Host DRM Headers
         run: |
@@ -52,6 +62,7 @@ jobs:
           ar = '${NDK_BIN}/llvm-ar'
           strip = '${NDK_BIN}/llvm-strip'
           pkg-config = '/usr/bin/pkg-config'
+          mesa_clc = '/usr/local/bin/mesa_clc'
 
           [host_machine]
           system = 'android'
@@ -71,7 +82,7 @@ jobs:
             -Dandroid-stub=true \
             -Dgallium-drivers= \
             -Dvulkan-drivers=panfrost \
-            -Dmesa-clc=disabled \
+            -Dmesa-clc=system \
             -Dllvm=disabled \
             -Dzstd=disabled \
             -Dexpat=disabled \
