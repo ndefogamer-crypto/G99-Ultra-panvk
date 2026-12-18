@@ -38,6 +38,7 @@ jobs:
         run: |
           meson setup build-android \
             --cross-file android-aarch64.txt \
+            --force-fallback-for=libdrm \
             -Dplatforms=android \
             -Dplatform-sdk-version=28 \
             -Dandroid-stub=true \
