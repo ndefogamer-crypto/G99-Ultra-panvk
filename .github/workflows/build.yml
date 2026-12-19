@@ -1,4 +1,4 @@
-name: Build G99 Ultra Universal PanVK
+name: Build G99 Ultra Universal PanVK v4
 
 on:
   workflow_dispatch:
@@ -134,13 +134,13 @@ jobs:
             -Dzstd=disabled \
             -Dexpat=disabled \
             -Dlibunwind=disabled \
-            -Dshader-cache=disabled \
-            -Dc_args="-Wno-error=int-conversion -Wno-int-conversion" \
-            -Dcpp_args="-Wno-error=int-conversion -Wno-int-conversion" \
+            -Dshader-cache=enabled \
+            -Dc_args="-O3 -march=armv8.2-a+fp16+dotprod -Wno-error=int-conversion -Wno-int-conversion" \
+            -Dcpp_args="-O3 -march=armv8.2-a+fp16+dotprod -Wno-error=int-conversion -Wno-int-conversion" \
             -Dc_link_args="-Wl,--allow-shlib-undefined" \
             -Dcpp_link_args="-Wl,--allow-shlib-undefined" \
             -Dbuildtype=release \
-            -Dstrip=true
+            -Dstrip=false
           ninja -C build-android
 
       - name: Package Adrenotools Driver ZIP
@@ -152,20 +152,20 @@ jobs:
           cat <<EOF > out_driver/meta.json
           {
             "schemaVersion": 1,
-            "name": "G99 Ultra Universal PanVK",
-            "description": "Resolution-respecting HyperOS-hardened Mali-G57 MC2 driver with zero-wahala auto-profiles.",
+            "name": "G99 Ultra Universal PanVK v4 (4GB Cache + PS4/Switch/PC Tuned)",
+            "description": "ARMv8.2-FP16 O3-compiled PanVK with 4GB single-file disk shader cache, PS4 GCN safety, Switch/PC boost, and zero-wahala auto-profiles.",
             "author": "ndefogamer-crypto",
-            "packageVersion": "1.0-Universal",
+            "packageVersion": "4.0-Universal",
             "vendor": "ARM / Mesa PanVK",
-            "driverVersion": "Universal-G99-Edition",
+            "driverVersion": "Universal-G99-v4",
             "minApi": 28,
             "libraryName": "${SO_NAME}"
           }
           EOF
-          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK.zip meta.json "$SO_NAME"
+          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v4.zip meta.json "$SO_NAME"
 
       - name: Upload Driver ZIP Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: G99_Ultra_Universal_PanVK
-          path: G99_Ultra_Universal_PanVK.zip
+          name: G99_Ultra_Universal_PanVK_v4
+          path: G99_Ultra_Universal_PanVK_v4.zip
