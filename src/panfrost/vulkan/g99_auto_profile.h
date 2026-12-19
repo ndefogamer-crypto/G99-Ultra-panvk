@@ -216,7 +216,7 @@ static inline G99DeviceProfile g99_detect_profile(void) {
     return g99_detect_profile_with_vk(NULL, NULL);
 }
 
-/* Automatic Driver Constructor: Injects Mesa 27 FOZ Indexed Database Cache + ZSTD + PS4/Switch/PC tuning */
+/* Automatic Driver Constructor: Injects FOZ Database Cache + ZSTD + PS4/Switch/PC tuning on load */
 __attribute__((constructor))
 static void g99_driver_bootstrap(void) {
     /* Unlock full Vulkan 1.3 & 1.4 features on Mali-G57 Valhall */
