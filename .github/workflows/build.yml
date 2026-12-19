@@ -1,4 +1,4 @@
-name: Build G99 Ultra Universal PanVK v6
+name: Build G99 Ultra Universal PanVK v8
 
 on:
   workflow_dispatch:
@@ -172,20 +172,20 @@ jobs:
           cat <<EOF > out_driver/meta.json
           {
             "schemaVersion": 1,
-            "name": "G99 Ultra Universal PanVK v6 (FOZ + ZSTD + Zero-Assert + Cortex-A76)",
-            "description": "Cortex-A76 O3-compiled PanVK with zero-assert CPU overhead, 6GB FOZ indexed cache, ZSTD shader compression, and PS4/Switch/PC auto-profiles.",
+            "name": "G99 Ultra Universal PanVK v8 (Maxed Final)",
+            "description": "Cortex-A76 O3 Zero-Assert PanVK with 6GB FOZ+ZSTD cache, HyperOS auto-cache path, NIR novalidate, background submit thread, PS2/PS3 FP32+noafbc, PS4 GCN safety, and RTX 3060 PC spoof.",
             "author": "ndefogamer-crypto",
-            "packageVersion": "6.0-Universal",
+            "packageVersion": "8.0-Universal",
             "vendor": "ARM / Mesa PanVK",
-            "driverVersion": "Universal-G99-v6",
+            "driverVersion": "Universal-G99-v8",
             "minApi": 28,
             "libraryName": "${SO_NAME}"
           }
           EOF
-          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v6.zip meta.json "$SO_NAME"
+          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v8.zip meta.json "$SO_NAME"
 
       - name: Upload Driver ZIP Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: G99_Ultra_Universal_PanVK_v6
-          path: G99_Ultra_Universal_PanVK_v6.zip
+          name: G99_Ultra_Universal_PanVK_v8
+          path: G99_Ultra_Universal_PanVK_v8.zip
