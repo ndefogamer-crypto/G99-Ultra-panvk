@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <stdint.h>
 #include <ctype.h>
 #include <unistd.h>
@@ -83,16 +84,16 @@ static const G99LookupEntry G99_PROFILE_TABLE[] = {
     { "nethersx2",   { PROFILE_PS2_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
     { "pcsx2",       { PROFILE_PS2_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
 
-    /* Nintendo Switch & Switch 2 Emulators */
-    { "eden",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
-    { "yuzu",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
-    { "sudachi",     { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
-    { "citron",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
-    { "uzuy",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
-    { "nyushu",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
-    { "skyline",     { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
-    { "strato",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
-    { "hokkaido",    { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
+    /* Nintendo Switch & Switch 2 Emulators (Turnip-Grade FP32 + noafbc + sync submit + safe validation) */
+    { "eden",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
+    { "yuzu",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
+    { "sudachi",     { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
+    { "citron",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
+    { "uzuy",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
+    { "nyushu",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
+    { "skyline",     { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
+    { "strato",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
+    { "hokkaido",    { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
 
     /* PS1, Vita, Xbox, Wii U, GameCube, Wii, 3DS, DS, N64, Sega & Retro */
     { "duckstation", { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
@@ -142,6 +143,24 @@ static inline void g99_restore_all_cores(void) {
 #endif
 }
 
+/* Parse manual Turnip-style G99_MODE override: 0 = auto, 1 = compat, 2 = speed, 3 = extreme */
+static inline int g99_get_manual_mode(void) {
+    const char *mode = getenv("G99_MODE");
+    if (mode == NULL || mode[0] == '\0') {
+        return 0;
+    }
+    if (strcasecmp(mode, "compat") == 0 || strcasecmp(mode, "safe") == 0) {
+        return 1;
+    }
+    if (strcasecmp(mode, "speed") == 0 || strcasecmp(mode, "fast") == 0) {
+        return 2;
+    }
+    if (strcasecmp(mode, "extreme") == 0 || strcasecmp(mode, "rtx") == 0) {
+        return 3;
+    }
+    return 0;
+}
+
 static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_name, const char *vk_engine_name) {
     static int is_cached = 0;
     static G99DeviceProfile cached_profile = {
@@ -155,6 +174,23 @@ static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_nam
     G99DeviceProfile resolved = cached_profile;
     char combined[1024] = {0};
     size_t out_idx = 0;
+    int manual_mode = g99_get_manual_mode();
+
+    if (manual_mode == 1) {
+        G99DeviceProfile compat_p = { PROFILE_SWITCH_EMU, 0x13B5, 0x9090, "Mali-G57 MC2 (G99 Compat FP32)", 0, 1, 0, 0 };
+        resolved = compat_p;
+        goto finalize_profile;
+    }
+    if (manual_mode == 2) {
+        G99DeviceProfile speed_p = { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (G99 Speed FP16)", 1, 1, 1, 1 };
+        resolved = speed_p;
+        goto finalize_profile;
+    }
+    if (manual_mode == 3) {
+        G99DeviceProfile extreme_p = { PROFILE_PC_DXVK, 0x10DE, 0x2504, "NVIDIA GeForce RTX 3060", 1, 1, 1, 1 };
+        resolved = extreme_p;
+        goto finalize_profile;
+    }
 
     const char *vk_inputs[2] = { vk_engine_name, vk_app_name };
     for (int v = 0; v < 2; v++) {
@@ -221,6 +257,9 @@ finalize_profile:
     if (resolved.submit_thread) {
         setenv("MESA_VK_ENABLE_SUBMIT_THREAD", "1", 0);
     }
+    if (resolved.type == PROFILE_PC_DXVK) {
+        setenv("MESA_VK_WSI_PRESENT_MODE", "mailbox", 0);
+    }
     cached_profile = resolved;
     __atomic_store_n(&is_cached, 1, __ATOMIC_RELEASE);
     return cached_profile;
@@ -230,24 +269,18 @@ static inline G99DeviceProfile g99_detect_profile(void) {
     return g99_detect_profile_with_vk(NULL, NULL);
 }
 
-/* Automatic Driver Constructor: Sets HyperOS writable FOZ cache path, NIR novalidate, Submit Thread & PS2/PS3/PS4 guards */
+/* Automatic Driver Constructor: Smart 4G FOZ vs 1G ZSTD cache, HyperOS auto-cache path & Turnip-grade Switch/PC guards */
 __attribute__((constructor))
 static void g99_driver_bootstrap(void) {
     /* Unlock full Vulkan 1.3 & 1.4 features on Mali-G57 Valhall */
     setenv("PAN_I_WANT_A_BROKEN_VULKAN_DRIVER", "1", 0);
 
-    /* Skip redundant NIR shader IR validation passes for faster on-the-fly Switch/PC shader compilation */
+    /* Skip redundant NIR shader IR validation passes for faster on-the-fly shader compilation */
     setenv("NIR_DEBUG", "novalidate", 0);
 
-    /* 6GB FOZ Indexed Database Shader & GLSL Cache (Fastest UFS lookup & ZSTD read speed) */
+    /* Always enable ZSTD-compressed disk shader cache */
     setenv("MESA_SHADER_CACHE_DISABLE", "false", 1);
-    setenv("MESA_SHADER_CACHE_MAX_SIZE", "6G", 0);
     setenv("MESA_GLSL_CACHE_DISABLE", "false", 1);
-    setenv("MESA_GLSL_CACHE_MAX_SIZE", "6G", 0);
-    setenv("MESA_DISK_CACHE_DATABASE", "1", 0);
-
-    /* Swapchain Frame-Pacing Guard (Prevents 15 FPS half-rate VSync slow-motion lock) */
-    setenv("MESA_VK_WSI_PRESENT_MODE", "mailbox", 0);
 
     /* Zero-Overhead Debug Silencing */
     setenv("VK_LOADER_DEBUG", "none", 0);
@@ -280,9 +313,43 @@ static void g99_driver_bootstrap(void) {
         }
     }
 
-    /* Early profile flags parsed before Mesa opens the Mali-G57 device */
+    int manual_mode = g99_get_manual_mode();
+    if (manual_mode == 1) {
+        /* G99_MODE=compat: Strict FP32 + noafbc + native fifo + lightweight 1G ZSTD cache */
+        setenv("PAN_MESA_DEBUG", "noafbc", 0);
+        setenv("MESA_SHADER_CACHE_MAX_SIZE", "1G", 0);
+        setenv("MESA_GLSL_CACHE_MAX_SIZE", "1G", 0);
+        g99_detect_profile();
+        return;
+    }
+    if (manual_mode == 2 || manual_mode == 3) {
+        /* G99_MODE=speed / extreme: Full AFBC + 4G FOZ ZSTD database + mailbox WSI + background submit thread */
+        setenv("MESA_SHADER_CACHE_MAX_SIZE", "4G", 0);
+        setenv("MESA_GLSL_CACHE_MAX_SIZE", "4G", 0);
+        setenv("MESA_DISK_CACHE_DATABASE", "1", 0);
+        setenv("MESA_VK_WSI_PRESENT_MODE", "mailbox", 0);
+        setenv("MESA_NO_ERROR", "1", 0);
+        setenv("MESA_VK_ENABLE_SUBMIT_THREAD", "1", 0);
+        g99_detect_profile();
+        return;
+    }
+
+    /* Automatic per-system configuration parsed before Mesa opens the Mali-G57 device */
     G99DeviceProfile prof = g99_detect_profile();
-    if (prof.type == PROFILE_PS2_EMU || prof.type == PROFILE_PS3_RSX) {
+
+    if (prof.type == PROFILE_PC_DXVK) {
+        /* PC & Native Ports: 4G FOZ indexed database + mailbox WSI for rapid DXVK/VKD3D streaming */
+        setenv("MESA_SHADER_CACHE_MAX_SIZE", "4G", 0);
+        setenv("MESA_GLSL_CACHE_MAX_SIZE", "4G", 0);
+        setenv("MESA_DISK_CACHE_DATABASE", "1", 0);
+        setenv("MESA_VK_WSI_PRESENT_MODE", "mailbox", 0);
+    } else {
+        /* Console Emulators (Switch/PS4/PS3/PS2/Retro): Lightweight 1G single-file ZSTD cache prevents UFS 2.2 double-write stutter */
+        setenv("MESA_SHADER_CACHE_MAX_SIZE", "1G", 0);
+        setenv("MESA_GLSL_CACHE_MAX_SIZE", "1G", 0);
+    }
+
+    if (prof.type == PROFILE_SWITCH_EMU || prof.type == PROFILE_PS2_EMU || prof.type == PROFILE_PS3_RSX) {
         setenv("PAN_MESA_DEBUG", "noafbc", 0);
     }
     if (prof.no_error) {
