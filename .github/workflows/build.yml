@@ -18,7 +18,7 @@ jobs:
           sudo apt-get install -y meson ninja-build pkg-config libdrm-dev libvulkan-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison llvm-22-dev libclang-22-dev libclc-22-dev spirv-tools spirv-headers libllvmspirvlib-22-dev
           sudo apt-get install -y spirv-tools-dev || true
 
-      - name: Build & Install Host mesa_clc & panfrost_compile
+      - name: Build & Install Host mesa_clc, vtn_bindgen2 & panfrost_compile
         run: |
           meson setup build-host \
             -Dplatforms= \
@@ -37,8 +37,9 @@ jobs:
             -Dinstall-precomp-compiler=true \
             -Dc_args="-Wno-error=int-conversion -Wno-int-conversion" \
             --prefix=/usr/local
-          ninja -C build-host src/compiler/clc/mesa_clc src/panfrost/clc/panfrost_compile
+          ninja -C build-host src/compiler/clc/mesa_clc src/compiler/clc/vtn_bindgen2 src/panfrost/clc/panfrost_compile
           sudo cp build-host/src/compiler/clc/mesa_clc /usr/local/bin/
+          sudo cp build-host/src/compiler/clc/vtn_bindgen2 /usr/local/bin/
           sudo cp build-host/src/panfrost/clc/panfrost_compile /usr/local/bin/
 
       - name: Create Android Cross-File & Link Host DRM Headers
@@ -77,6 +78,7 @@ jobs:
           strip = '${NDK_BIN}/llvm-strip'
           pkg-config = '/usr/bin/pkg-config'
           mesa_clc = '/usr/local/bin/mesa_clc'
+          vtn_bindgen2 = '/usr/local/bin/vtn_bindgen2'
           panfrost_compile = '/usr/local/bin/panfrost_compile'
 
           [host_machine]
