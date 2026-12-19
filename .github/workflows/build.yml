@@ -1,4 +1,4 @@
-name: Build G99 Ultra Universal PanVK v4
+name: Build G99 Ultra Universal PanVK v5
 
 on:
   workflow_dispatch:
@@ -14,8 +14,9 @@ jobs:
 
       - name: Install Mesa Build Tools & Host CLC
         run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources || true
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config libdrm-dev libvulkan-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison llvm-22-dev libclang-22-dev libclc-22-dev spirv-tools spirv-headers libllvmspirvlib-22-dev
+          sudo apt-get install -y meson ninja-build pkg-config libdrm-dev libvulkan-dev libzstd-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison llvm-22-dev libclang-22-dev libclc-22-dev spirv-tools spirv-headers libllvmspirvlib-22-dev
           sudo apt-get install -y spirv-tools-dev || true
 
       - name: Build & Install Host mesa_clc, vtn_bindgen2 & panfrost_compile
@@ -42,13 +43,30 @@ jobs:
           sudo cp build-host/src/compiler/spirv/vtn_bindgen2 /usr/local/bin/
           sudo cp build-host/src/panfrost/clc/panfrost_compile /usr/local/bin/
 
-      - name: Create Android Cross-File & Full DRM Stub
+      - name: Build Static Android ZSTD & Full DRM Stub
         run: |
           NDK_BIN="${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          mkdir -p /opt/android-drm/include /opt/android-drm/lib/pkgconfig
-          cp -r /usr/include/libdrm /opt/android-drm/include/
-          cp /usr/include/xf86drm*.h /opt/android-drm/include/
-          ${NDK_BIN}/aarch64-linux-android28-clang -shared -x c - -o /opt/android-drm/lib/libdrm.so << 'EOF'
+          mkdir -p /opt/android-deps/include /opt/android-deps/lib/pkgconfig zstd-build
+          cd zstd-build && apt-get source libzstd-dev && cd ..
+          ZSTD_DIR=$(find zstd-build -maxdepth 1 -mindepth 1 -type d | head -n 1)
+          cp ${ZSTD_DIR}/lib/zstd.h ${ZSTD_DIR}/lib/zstd_errors.h ${ZSTD_DIR}/lib/zdict.h /opt/android-deps/include/
+          ${NDK_BIN}/aarch64-linux-android28-clang -O3 -fPIC -c ${ZSTD_DIR}/lib/common/*.c ${ZSTD_DIR}/lib/compress/*.c ${ZSTD_DIR}/lib/decompress/*.c
+          ${NDK_BIN}/llvm-ar rcs /opt/android-deps/lib/libzstd.a *.o
+          rm -f *.o
+          cat <<EOF > /opt/android-deps/lib/pkgconfig/libzstd.pc
+          prefix=/opt/android-deps
+          libdir=\${prefix}/lib
+          includedir=\${prefix}/include
+          Name: zstd
+          Description: fast lossless compression algorithm library
+          Version: 1.5.6
+          Libs: -L\${libdir} -lzstd
+          Cflags: -I\${includedir}
+          EOF
+
+          cp -r /usr/include/libdrm /opt/android-deps/include/
+          cp /usr/include/xf86drm*.h /opt/android-deps/include/
+          ${NDK_BIN}/aarch64-linux-android28-clang -shared -x c - -o /opt/android-deps/lib/libdrm.so << 'EOF'
           #include <stdint.h>
           int drmIoctl(int fd, unsigned long req, void *arg) { return -1; }
           int drmGetCap(int fd, uint64_t capability, uint64_t *value) { if (value) *value = 0; return 0; }
@@ -81,8 +99,8 @@ jobs:
           int drmSyncobjTransfer(int fd, uint32_t dst_handle, uint64_t dst_point, uint32_t src_handle, uint64_t src_point, uint32_t flags) { return -1; }
           int drmSyncobjEventfd(int fd, uint32_t handle, uint64_t point, int ev_fd, uint32_t flags) { return -1; }
           EOF
-          cat <<EOF > /opt/android-drm/lib/pkgconfig/libdrm.pc
-          prefix=/opt/android-drm
+          cat <<EOF > /opt/android-deps/lib/pkgconfig/libdrm.pc
+          prefix=/opt/android-deps
           libdir=\${prefix}/lib
           includedir=\${prefix}/include
           Name: libdrm
@@ -91,6 +109,7 @@ jobs:
           Libs: -L\${libdir} -ldrm
           Cflags: -I\${includedir} -I\${includedir}/libdrm
           EOF
+
           cat <<EOF > android-aarch64.txt
           [binaries]
           c = '${NDK_BIN}/aarch64-linux-android28-clang'
@@ -111,7 +130,7 @@ jobs:
 
       - name: Configure & Compile PanVK with Meson
         env:
-          PKG_CONFIG_LIBDIR: /opt/android-drm/lib/pkgconfig
+          PKG_CONFIG_LIBDIR: /opt/android-deps/lib/pkgconfig
         run: |
           meson setup build-android \
             --cross-file android-aarch64.txt \
@@ -131,7 +150,7 @@ jobs:
             -Dmesa-clc=system \
             -Dprecomp-compiler=system \
             -Dllvm=disabled \
-            -Dzstd=disabled \
+            -Dzstd=enabled \
             -Dexpat=disabled \
             -Dlibunwind=disabled \
             -Dshader-cache=enabled \
@@ -152,20 +171,20 @@ jobs:
           cat <<EOF > out_driver/meta.json
           {
             "schemaVersion": 1,
-            "name": "G99 Ultra Universal PanVK v4 (4GB Cache + PS4/Switch/PC Tuned)",
-            "description": "ARMv8.2-FP16 O3-compiled PanVK with 4GB single-file disk shader cache, PS4 GCN safety, Switch/PC boost, and zero-wahala auto-profiles.",
+            "name": "G99 Ultra Universal PanVK v5 (FOZ DB + ZSTD + PS4/Switch/PC)",
+            "description": "ARMv8.2-FP16 O3-compiled PanVK with 6GB FOZ indexed database cache, ZSTD hardware shader compression, PS4 GCN safety, and zero-wahala auto-profiles.",
             "author": "ndefogamer-crypto",
-            "packageVersion": "4.0-Universal",
+            "packageVersion": "5.0-Universal",
             "vendor": "ARM / Mesa PanVK",
-            "driverVersion": "Universal-G99-v4",
+            "driverVersion": "Universal-G99-v5",
             "minApi": 28,
             "libraryName": "${SO_NAME}"
           }
           EOF
-          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v4.zip meta.json "$SO_NAME"
+          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v5.zip meta.json "$SO_NAME"
 
       - name: Upload Driver ZIP Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: G99_Ultra_Universal_PanVK_v4
-          path: G99_Ultra_Universal_PanVK_v4.zip
+          name: G99_Ultra_Universal_PanVK_v5
+          path: G99_Ultra_Universal_PanVK_v5.zip
