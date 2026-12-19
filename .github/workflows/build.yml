@@ -16,32 +16,31 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y meson ninja-build pkg-config libdrm-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison llvm-22-dev libclang-22-dev libclc-22-dev spirv-tools spirv-headers libllvmspirvlib-22-dev
-          sudo apt-get install -y mesa-clc || sudo apt-get install -y spirv-tools-dev || true
+          sudo apt-get install -y spirv-tools-dev || true
 
-      - name: Build Host mesa_clc Tool (If Not Pre-Installed)
+      - name: Build & Install Host mesa_clc & panfrost_compile
         run: |
-          if ! command -v mesa_clc >/dev/null 2>&1; then
-            meson setup build-host \
-              -Dplatforms= \
-              -Dgallium-drivers= \
-              -Dvulkan-drivers= \
-              -Dglx=disabled \
-              -Degl=disabled \
-              -Dopengl=false \
-              -Dgles1=disabled \
-              -Dgles2=disabled \
-              -Dxmlconfig=disabled \
-              -Dvalgrind=disabled \
-              -Dmesa-clc=enabled \
-              -Dinstall-mesa-clc=true \
-              --prefix=/usr/local
-            sudo ninja -C build-host install
-          fi
+          meson setup build-host \
+            -Dplatforms= \
+            -Dgallium-drivers= \
+            -Dvulkan-drivers= \
+            -Dglx=disabled \
+            -Degl=disabled \
+            -Dopengl=false \
+            -Dgles1=disabled \
+            -Dgles2=disabled \
+            -Dxmlconfig=disabled \
+            -Dvalgrind=disabled \
+            -Dmesa-clc=enabled \
+            -Dinstall-mesa-clc=true \
+            -Dprecomp-compiler=panfrost \
+            -Dinstall-precomp-compiler=true \
+            --prefix=/usr/local
+          sudo ninja -C build-host install
 
       - name: Create Android Cross-File & Link Host DRM Headers
         run: |
           NDK_BIN="${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          MESA_CLC_PATH=$(command -v mesa_clc)
           mkdir -p /opt/android-drm/include /opt/android-drm/lib/pkgconfig
           cp -r /usr/include/libdrm /opt/android-drm/include/
           cp /usr/include/xf86drm*.h /opt/android-drm/include/
@@ -74,7 +73,8 @@ jobs:
           ar = '${NDK_BIN}/llvm-ar'
           strip = '${NDK_BIN}/llvm-strip'
           pkg-config = '/usr/bin/pkg-config'
-          mesa_clc = '${MESA_CLC_PATH}'
+          mesa_clc = '/usr/local/bin/mesa_clc'
+          panfrost_compile = '/usr/local/bin/panfrost_compile'
 
           [host_machine]
           system = 'android'
