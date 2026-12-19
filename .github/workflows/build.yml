@@ -128,7 +128,7 @@ jobs:
           endian = 'little'
           EOF
 
-      - name: Configure & Compile PanVK with Meson (ThinLTO + Cortex-A76 + Zero-Assert)
+      - name: Configure & Compile PanVK with Meson (Cortex-A76 + Zero-Assert + ZSTD)
         env:
           PKG_CONFIG_LIBDIR: /opt/android-deps/lib/pkgconfig
         run: |
@@ -155,8 +155,6 @@ jobs:
             -Dlibunwind=disabled \
             -Dshader-cache=enabled \
             -Db_ndebug=true \
-            -Db_lto=true \
-            -Db_lto_mode=thin \
             -Dc_args="-O3 -march=armv8.2-a+fp16+dotprod -mtune=cortex-a76 -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
             -Dcpp_args="-O3 -march=armv8.2-a+fp16+dotprod -mtune=cortex-a76 -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
             -Dc_link_args="-Wl,--allow-shlib-undefined" \
@@ -174,8 +172,8 @@ jobs:
           cat <<EOF > out_driver/meta.json
           {
             "schemaVersion": 1,
-            "name": "G99 Ultra Universal PanVK v6 (ThinLTO + FOZ + ZSTD + Zero-Assert)",
-            "description": "Cortex-A76 ThinLTO O3-compiled PanVK with zero-assert CPU overhead, 6GB FOZ indexed cache, ZSTD shader compression, and PS4/Switch/PC auto-profiles.",
+            "name": "G99 Ultra Universal PanVK v6 (FOZ + ZSTD + Zero-Assert + Cortex-A76)",
+            "description": "Cortex-A76 O3-compiled PanVK with zero-assert CPU overhead, 6GB FOZ indexed cache, ZSTD shader compression, and PS4/Switch/PC auto-profiles.",
             "author": "ndefogamer-crypto",
             "packageVersion": "6.0-Universal",
             "vendor": "ARM / Mesa PanVK",
