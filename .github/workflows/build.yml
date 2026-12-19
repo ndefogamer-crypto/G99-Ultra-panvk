@@ -32,11 +32,14 @@ jobs:
             -Dxmlconfig=disabled \
             -Dvalgrind=disabled \
             -Dmesa-clc=enabled \
-            -Dinstall-mesa-clc=true \
             -Dprecomp-compiler=enabled \
+            -Dinstall-mesa-clc=true \
             -Dinstall-precomp-compiler=true \
+            -Dc_args="-Wno-error=int-conversion -Wno-int-conversion" \
             --prefix=/usr/local
-          sudo ninja -C build-host install
+          ninja -C build-host src/compiler/clc/mesa_clc src/panfrost/clc/panfrost_compile
+          sudo cp build-host/src/compiler/clc/mesa_clc /usr/local/bin/
+          sudo cp build-host/src/panfrost/clc/panfrost_compile /usr/local/bin/
 
       - name: Create Android Cross-File & Link Host DRM Headers
         run: |
@@ -108,6 +111,8 @@ jobs:
             -Dexpat=disabled \
             -Dlibunwind=disabled \
             -Dshader-cache=disabled \
+            -Dc_args="-Wno-error=int-conversion -Wno-int-conversion" \
+            -Dcpp_args="-Wno-error=int-conversion -Wno-int-conversion" \
             -Dbuildtype=release \
             -Dstrip=true
           ninja -C build-android
