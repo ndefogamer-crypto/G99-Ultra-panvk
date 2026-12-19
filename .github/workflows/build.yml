@@ -22,8 +22,16 @@ jobs:
         run: |
           if ! command -v mesa_clc >/dev/null 2>&1; then
             meson setup build-host \
+              -Dplatforms= \
               -Dgallium-drivers= \
               -Dvulkan-drivers= \
+              -Dglx=disabled \
+              -Degl=disabled \
+              -Dopengl=false \
+              -Dgles1=disabled \
+              -Dgles2=disabled \
+              -Dxmlconfig=disabled \
+              -Dvalgrind=disabled \
               -Dmesa-clc=enabled \
               -Dinstall-mesa-clc=true \
               --prefix=/usr/local
@@ -86,6 +94,13 @@ jobs:
             -Dandroid-stub=true \
             -Dgallium-drivers= \
             -Dvulkan-drivers=panfrost \
+            -Dglx=disabled \
+            -Degl=disabled \
+            -Dopengl=false \
+            -Dgles1=disabled \
+            -Dgles2=disabled \
+            -Dxmlconfig=disabled \
+            -Dvalgrind=disabled \
             -Dmesa-clc=system \
             -Dllvm=disabled \
             -Dzstd=disabled \
@@ -94,12 +109,14 @@ jobs:
             -Dshader-cache=disabled \
             -Dbuildtype=release \
             -Dstrip=true
-          ninja -C build-android src/panfrost/vulkan/libvulkan_panfrost.so
+          ninja -C build-android
 
       - name: Package Adrenotools Driver ZIP
         run: |
           mkdir -p out_driver
-          cp build-android/src/panfrost/vulkan/libvulkan_panfrost.so out_driver/libvulkan_panfrost.so
+          SO_PATH=$(find build-android/src/panfrost/vulkan -maxdepth 1 -name "*.so" | head -n 1)
+          SO_NAME=$(basename "$SO_PATH")
+          cp "$SO_PATH" "out_driver/$SO_NAME"
           cat <<EOF > out_driver/meta.json
           {
             "schemaVersion": 1,
@@ -110,10 +127,10 @@ jobs:
             "vendor": "ARM / Mesa PanVK",
             "driverVersion": "Universal-G99-Edition",
             "minApi": 28,
-            "libraryName": "libvulkan_panfrost.so"
+            "libraryName": "${SO_NAME}"
           }
           EOF
-          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK.zip meta.json libvulkan_panfrost.so
+          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK.zip meta.json "$SO_NAME"
 
       - name: Upload Driver ZIP Artifact
         uses: actions/upload-artifact@v4
