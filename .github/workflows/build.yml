@@ -42,14 +42,17 @@ jobs:
           sudo cp build-host/src/compiler/spirv/vtn_bindgen2 /usr/local/bin/
           sudo cp build-host/src/panfrost/clc/panfrost_compile /usr/local/bin/
 
-      - name: Create Android Cross-File & Link Host DRM Headers
+      - name: Create Android Cross-File & Full DRM Stub
         run: |
           NDK_BIN="${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
           mkdir -p /opt/android-drm/include /opt/android-drm/lib/pkgconfig
           cp -r /usr/include/libdrm /opt/android-drm/include/
           cp /usr/include/xf86drm*.h /opt/android-drm/include/
           ${NDK_BIN}/aarch64-linux-android28-clang -shared -x c - -o /opt/android-drm/lib/libdrm.so << 'EOF'
+          #include <stdint.h>
           int drmIoctl(int fd, unsigned long req, void *arg) { return -1; }
+          int drmGetCap(int fd, uint64_t capability, uint64_t *value) { if (value) *value = 0; return 0; }
+          int drmSetClientCap(int fd, uint64_t capability, uint64_t value) { return 0; }
           int drmGetDevice2(int fd, unsigned int flags, void **device) { return -1; }
           void drmFreeDevice(void **device) {}
           int drmGetDevices2(unsigned int flags, void **devices, int max) { return 0; }
@@ -59,6 +62,24 @@ jobs:
           char *drmGetPrimaryDeviceNameFromFd(int fd) { return 0; }
           void *drmGetVersion(int fd) { return 0; }
           void drmFreeVersion(void *v) {}
+          int drmPrimeHandleToFD(int fd, uint32_t handle, uint32_t flags, int *prime_fd) { return -1; }
+          int drmPrimeFDToHandle(int fd, int prime_fd, uint32_t *handle) { return -1; }
+          int drmCloseBufferHandle(int fd, uint32_t handle) { return 0; }
+          int drmSyncobjCreate(int fd, uint32_t flags, uint32_t *handle) { return -1; }
+          int drmSyncobjDestroy(int fd, uint32_t handle) { return 0; }
+          int drmSyncobjHandleToFD(int fd, uint32_t handle, int *obj_fd) { return -1; }
+          int drmSyncobjFDToHandle(int fd, int obj_fd, uint32_t *handle) { return -1; }
+          int drmSyncobjImportSyncFile(int fd, uint32_t handle, int sync_file_fd) { return -1; }
+          int drmSyncobjExportSyncFile(int fd, uint32_t handle, int *sync_file_fd) { return -1; }
+          int drmSyncobjWait(int fd, uint32_t *handles, unsigned count, int64_t timeout_nsec, unsigned flags, uint32_t *first_signaled) { return -1; }
+          int drmSyncobjReset(int fd, const uint32_t *handles, uint32_t count) { return 0; }
+          int drmSyncobjSignal(int fd, const uint32_t *handles, uint32_t count) { return 0; }
+          int drmSyncobjTimelineSignal(int fd, const uint32_t *handles, uint64_t *points, uint32_t count) { return 0; }
+          int drmSyncobjTimelineWait(int fd, uint32_t *handles, uint64_t *points, unsigned count, int64_t timeout_nsec, unsigned flags, uint32_t *first_signaled) { return -1; }
+          int drmSyncobjQuery(int fd, uint32_t *handles, uint64_t *points, uint32_t count) { return 0; }
+          int drmSyncobjQuery2(int fd, uint32_t *handles, uint64_t *points, uint32_t count, uint32_t flags) { return 0; }
+          int drmSyncobjTransfer(int fd, uint32_t dst_handle, uint64_t dst_point, uint32_t src_handle, uint64_t src_point, uint32_t flags) { return -1; }
+          int drmSyncobjEventfd(int fd, uint32_t handle, uint64_t point, int ev_fd, uint32_t flags) { return -1; }
           EOF
           cat <<EOF > /opt/android-drm/lib/pkgconfig/libdrm.pc
           prefix=/opt/android-drm
@@ -116,6 +137,8 @@ jobs:
             -Dshader-cache=disabled \
             -Dc_args="-Wno-error=int-conversion -Wno-int-conversion" \
             -Dcpp_args="-Wno-error=int-conversion -Wno-int-conversion" \
+            -Dc_link_args="-Wl,--allow-shlib-undefined" \
+            -Dcpp_link_args="-Wl,--allow-shlib-undefined" \
             -Dbuildtype=release \
             -Dstrip=true
           ninja -C build-android
