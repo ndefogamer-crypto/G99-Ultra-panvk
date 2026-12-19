@@ -15,7 +15,7 @@ jobs:
       - name: Install Mesa Build Tools & Host CLC
         run: |
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config libdrm-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison llvm-22-dev libclang-22-dev libclc-22-dev spirv-tools spirv-headers libllvmspirvlib-22-dev
+          sudo apt-get install -y meson ninja-build pkg-config libdrm-dev libvulkan-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison llvm-22-dev libclang-22-dev libclc-22-dev spirv-tools spirv-headers libllvmspirvlib-22-dev
           sudo apt-get install -y spirv-tools-dev || true
 
       - name: Build & Install Host mesa_clc & panfrost_compile
@@ -23,7 +23,7 @@ jobs:
           meson setup build-host \
             -Dplatforms= \
             -Dgallium-drivers= \
-            -Dvulkan-drivers= \
+            -Dvulkan-drivers=panfrost \
             -Dglx=disabled \
             -Degl=disabled \
             -Dopengl=false \
@@ -33,7 +33,7 @@ jobs:
             -Dvalgrind=disabled \
             -Dmesa-clc=enabled \
             -Dinstall-mesa-clc=true \
-            -Dprecomp-compiler=panfrost \
+            -Dprecomp-compiler=enabled \
             -Dinstall-precomp-compiler=true \
             --prefix=/usr/local
           sudo ninja -C build-host install
@@ -102,6 +102,7 @@ jobs:
             -Dxmlconfig=disabled \
             -Dvalgrind=disabled \
             -Dmesa-clc=system \
+            -Dprecomp-compiler=system \
             -Dllvm=disabled \
             -Dzstd=disabled \
             -Dexpat=disabled \
