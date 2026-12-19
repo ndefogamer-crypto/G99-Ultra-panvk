@@ -216,25 +216,25 @@ static inline G99DeviceProfile g99_detect_profile(void) {
     return g99_detect_profile_with_vk(NULL, NULL);
 }
 
-/* Automatic Driver Constructor: Injects FristOneRR + Mesa 27 + Valhall + PS4/Switch/PC cache & stability flags */
+/* Automatic Driver Constructor: Injects Mesa 27 FOZ Indexed Database Cache + ZSTD + PS4/Switch/PC tuning */
 __attribute__((constructor))
 static void g99_driver_bootstrap(void) {
     /* Unlock full Vulkan 1.3 & 1.4 features on Mali-G57 Valhall */
     setenv("PAN_I_WANT_A_BROKEN_VULKAN_DRIVER", "1", 0);
 
-    /* 4GB Persistent Single-File Disk Shader & GLSL Cache (Eliminates repeat camera-turn stutter) */
+    /* 6GB FOZ Indexed Database Shader & GLSL Cache (Fastest possible shader lookup & UFS read speed) */
     setenv("MESA_SHADER_CACHE_DISABLE", "false", 1);
-    setenv("MESA_SHADER_CACHE_MAX_SIZE", "4G", 0);
+    setenv("MESA_SHADER_CACHE_MAX_SIZE", "6G", 0);
     setenv("MESA_GLSL_CACHE_DISABLE", "false", 1);
-    setenv("MESA_GLSL_CACHE_MAX_SIZE", "4G", 0);
-    setenv("MESA_DISK_CACHE_SINGLE_FILE", "1", 0);
+    setenv("MESA_GLSL_CACHE_MAX_SIZE", "6G", 0);
+    setenv("MESA_DISK_CACHE_DATABASE", "1", 0);
 
     /* Zero-Overhead Debug Silencing */
     setenv("PAN_MESA_DEBUG", "none", 0);
     setenv("VK_LOADER_DEBUG", "none", 0);
     setenv("MESA_EXTENSION_MAX_YEAR", "2026", 0);
 
-    /* Profile-Specific Stability Guard (Keeps safe error checks on PS4, enables MESA_NO_ERROR elsewhere) */
+    /* Profile-Specific Stability Guard */
     G99DeviceProfile prof = g99_detect_profile();
     if (prof.no_error) {
         setenv("MESA_NO_ERROR", "1", 0);
@@ -246,4 +246,3 @@ static void g99_driver_bootstrap(void) {
 #endif
 
 #endif /* G99_AUTO_PROFILE_H */
-
