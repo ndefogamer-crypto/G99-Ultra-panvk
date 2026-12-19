@@ -12,6 +12,8 @@
 #include <ctype.h>
 #include <unistd.h>
 #include <sched.h>
+#include <sys/stat.h>
+#include <errno.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,8 +24,9 @@ typedef enum {
     PROFILE_PC_DXVK,
     PROFILE_PS4_EMU,
     PROFILE_SWITCH_EMU,
-    PROFILE_PS2_PS3_VITA,
-    PROFILE_NINTENDO_RETRO
+    PROFILE_PS3_RSX,
+    PROFILE_PS2_EMU,
+    PROFILE_VITA_XBOX_RETRO
 } G99ProfileType;
 
 typedef struct {
@@ -34,6 +37,7 @@ typedef struct {
     int force_fp16;
     int relaxed_sync;
     int no_error;
+    int submit_thread;
 } G99DeviceProfile;
 
 typedef struct {
@@ -43,70 +47,73 @@ typedef struct {
 
 static const G99LookupEntry G99_PROFILE_TABLE[] = {
     /* Native Android Ports & PC Emulators (Includes Fuzzy NS Trainer GTA 5 & XHYN) */
-    { "nstrainer",   { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "fuzzy",       { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "gtav",        { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "gta5",        { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "playgtav",    { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "xhyn",        { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "winlator",    { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "ludashi",     { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "mobox",       { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "gamehub",     { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "gamenative",  { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "bannerlator", { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "panplay",     { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "droiddeck",   { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "micewine",    { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "horizon",     { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { "darkos",      { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
-    { ".exe",        { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1 } },
+    { "nstrainer",   { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "fuzzy",       { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "gtav",        { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "gta5",        { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "playgtav",    { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "xhyn",        { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "winlator",    { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "ludashi",     { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "mobox",       { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "gamehub",     { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "gamenative",  { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "bannerlator", { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "panplay",     { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "droiddeck",   { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "micewine",    { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "horizon",     { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "darkos",      { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { ".exe",        { PROFILE_PC_DXVK,        0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
 
-    /* PlayStation 4 Emulators (Safe error handling enabled for AMD GCN -> SPIR-V stability) */
-    { "shadps4",     { PROFILE_PS4_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0 } },
-    { "bachata",     { PROFILE_PS4_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0 } },
-    { "onrps4",      { PROFILE_PS4_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0 } },
-    { "kiteps4",     { PROFILE_PS4_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0 } },
+    /* PlayStation 4 Emulators (Safe validation + synchronous timeline semaphore ordering) */
+    { "shadps4",     { PROFILE_PS4_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
+    { "bachata",     { PROFILE_PS4_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
+    { "onrps4",      { PROFILE_PS4_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
+    { "kiteps4",     { PROFILE_PS4_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
+
+    /* PlayStation 3 Emulators (Strict FP32 RSX precision + background submit thread) */
+    { "armsx3",      { PROFILE_PS3_RSX,        0x13B5, 0x9090, "Mali-G57 MC2 (PS3 RSX FP32)",   0, 1, 1, 1 } },
+    { "rpcs3",       { PROFILE_PS3_RSX,        0x13B5, 0x9090, "Mali-G57 MC2 (PS3 RSX FP32)",   0, 1, 1, 1 } },
+    { "aps3e",       { PROFILE_PS3_RSX,        0x13B5, 0x9090, "Mali-G57 MC2 (PS3 RSX FP32)",   0, 1, 1, 1 } },
+
+    /* PlayStation 2 Emulators (Strict FP32 GS Z-buffer precision + background submit thread) */
+    { "armsx2",      { PROFILE_PS2_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
+    { "aethersx2",   { PROFILE_PS2_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
+    { "nethersx2",   { PROFILE_PS2_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
+    { "pcsx2",       { PROFILE_PS2_EMU,        0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
 
     /* Nintendo Switch & Switch 2 Emulators */
-    { "eden",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1 } },
-    { "yuzu",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1 } },
-    { "sudachi",     { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1 } },
-    { "citron",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1 } },
-    { "uzuy",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1 } },
-    { "nyushu",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1 } },
-    { "skyline",     { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1 } },
-    { "strato",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1 } },
-    { "hokkaido",    { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1 } },
+    { "eden",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
+    { "yuzu",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
+    { "sudachi",     { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
+    { "citron",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
+    { "uzuy",        { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
+    { "nyushu",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
+    { "skyline",     { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
+    { "strato",      { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
+    { "hokkaido",    { PROFILE_SWITCH_EMU,     0x13B5, 0x9090, "Mali-G57 MC2 (Switch Tuned)",   1, 1, 1, 1 } },
 
-    /* PlayStation 1/2/3/Vita & Xbox / Xbox 360 Emulators */
-    { "duckstation", { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "armsx2",      { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "aethersx2",   { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "nethersx2",   { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "armsx3",      { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "rpcs3",       { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "aps3e",       { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "vita3k",      { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "mucore",      { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "hakux",       { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "xanite",      { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-    { "xendroid",    { PROFILE_PS2_PS3_VITA,   0x13B5, 0x9090, "Mali-G57 MC2 (Console Tuned)",  1, 1, 1 } },
-
-    /* Nintendo Wii U, GameCube, Wii, 3DS, DS, N64, Sega & Retro */
-    { "cemu",        { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "dolphin",     { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "citra",       { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "lime3ds",     { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "azahar",      { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "melonds",     { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "drastic",     { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "ppsspp",      { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "mupen64",     { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "flycast",     { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "yaba",        { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "retroarch",   { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } },
-    { "lemuroid",    { PROFILE_NINTENDO_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",     1, 1, 1 } }
+    /* PS1, Vita, Xbox, Wii U, GameCube, Wii, 3DS, DS, N64, Sega & Retro */
+    { "duckstation", { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "vita3k",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "mucore",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "hakux",       { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "xanite",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "xendroid",    { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "cemu",        { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "dolphin",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "citra",       { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "lime3ds",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "azahar",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "melonds",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "drastic",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "ppsspp",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "mupen64",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "flycast",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "yaba",        { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "retroarch",   { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "lemuroid",    { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } }
 };
 
 /* Pin background shader compiler workers to efficiency cores (0-5) so Cortex-A76 (6-7) stay stutter-free */
@@ -138,13 +145,14 @@ static inline void g99_restore_all_cores(void) {
 static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_name, const char *vk_engine_name) {
     static int is_cached = 0;
     static G99DeviceProfile cached_profile = {
-        PROFILE_UNIVERSAL_SAFE, 0x13B5, 0x9090, "ARM Mali-G57 MC2 (G99 Universal)", 1, 1, 1
+        PROFILE_UNIVERSAL_SAFE, 0x13B5, 0x9090, "ARM Mali-G57 MC2 (G99 Universal)", 1, 1, 1, 1
     };
 
-    if (is_cached) {
+    if (__atomic_load_n(&is_cached, __ATOMIC_ACQUIRE)) {
         return cached_profile;
     }
 
+    G99DeviceProfile resolved = cached_profile;
     char combined[1024] = {0};
     size_t out_idx = 0;
 
@@ -161,17 +169,15 @@ static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_nam
 
     if (strstr(combined, "dxvk") || strstr(combined, "vkd3d") ||
         strstr(combined, "zink") || strstr(combined, "wine")) {
-        G99DeviceProfile pc = { PROFILE_PC_DXVK, 0x10DE, 0x2504, "NVIDIA GeForce RTX 3060", 1, 1, 1 };
-        cached_profile = pc;
-        is_cached = 1;
-        return cached_profile;
+        G99DeviceProfile pc = { PROFILE_PC_DXVK, 0x10DE, 0x2504, "NVIDIA GeForce RTX 3060", 1, 1, 1, 1 };
+        resolved = pc;
+        goto finalize_profile;
     }
 
     if (strstr(combined, "shadps4") || strstr(combined, "bachata")) {
-        G99DeviceProfile ps4 = { PROFILE_PS4_EMU, 0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)", 1, 1, 0 };
-        cached_profile = ps4;
-        is_cached = 1;
-        return cached_profile;
+        G99DeviceProfile ps4 = { PROFILE_PS4_EMU, 0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)", 1, 1, 0, 0 };
+        resolved = ps4;
+        goto finalize_profile;
     }
 
     char cmdline[1024] = {0};
@@ -203,12 +209,20 @@ static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_nam
     size_t table_count = sizeof(G99_PROFILE_TABLE) / sizeof(G99_PROFILE_TABLE[0]);
     for (size_t i = 0; i < table_count; i++) {
         if (strstr(combined, G99_PROFILE_TABLE[i].keyword) != NULL) {
-            cached_profile = G99_PROFILE_TABLE[i].profile;
+            resolved = G99_PROFILE_TABLE[i].profile;
             break;
         }
     }
 
-    is_cached = 1;
+finalize_profile:
+    if (resolved.no_error) {
+        setenv("MESA_NO_ERROR", "1", 0);
+    }
+    if (resolved.submit_thread) {
+        setenv("MESA_VK_ENABLE_SUBMIT_THREAD", "1", 0);
+    }
+    cached_profile = resolved;
+    __atomic_store_n(&is_cached, 1, __ATOMIC_RELEASE);
     return cached_profile;
 }
 
@@ -216,28 +230,66 @@ static inline G99DeviceProfile g99_detect_profile(void) {
     return g99_detect_profile_with_vk(NULL, NULL);
 }
 
-/* Automatic Driver Constructor: Injects FOZ Database Cache + ZSTD + PS4/Switch/PC tuning on load */
+/* Automatic Driver Constructor: Sets HyperOS writable FOZ cache path, NIR novalidate, Submit Thread & PS2/PS3/PS4 guards */
 __attribute__((constructor))
 static void g99_driver_bootstrap(void) {
     /* Unlock full Vulkan 1.3 & 1.4 features on Mali-G57 Valhall */
     setenv("PAN_I_WANT_A_BROKEN_VULKAN_DRIVER", "1", 0);
 
-    /* 6GB FOZ Indexed Database Shader & GLSL Cache (Fastest possible shader lookup & UFS read speed) */
+    /* Skip redundant NIR shader IR validation passes for faster on-the-fly Switch/PC shader compilation */
+    setenv("NIR_DEBUG", "novalidate", 0);
+
+    /* 6GB FOZ Indexed Database Shader & GLSL Cache (Fastest UFS lookup & ZSTD read speed) */
     setenv("MESA_SHADER_CACHE_DISABLE", "false", 1);
     setenv("MESA_SHADER_CACHE_MAX_SIZE", "6G", 0);
     setenv("MESA_GLSL_CACHE_DISABLE", "false", 1);
     setenv("MESA_GLSL_CACHE_MAX_SIZE", "6G", 0);
     setenv("MESA_DISK_CACHE_DATABASE", "1", 0);
 
+    /* Swapchain Frame-Pacing Guard (Prevents 15 FPS half-rate VSync slow-motion lock) */
+    setenv("MESA_VK_WSI_PRESENT_MODE", "mailbox", 0);
+
     /* Zero-Overhead Debug Silencing */
-    setenv("PAN_MESA_DEBUG", "none", 0);
     setenv("VK_LOADER_DEBUG", "none", 0);
     setenv("MESA_EXTENSION_MAX_YEAR", "2026", 0);
 
-    /* Profile-Specific Stability Guard */
+    /* Resolve writable Android app cache path if emulator didn't already set MESA_SHADER_CACHE_DIR / XDG_CACHE_HOME */
+    if (getenv("MESA_SHADER_CACHE_DIR") == NULL && getenv("XDG_CACHE_HOME") == NULL) {
+        char raw_cmd[256] = {0};
+        FILE *cf = fopen("/proc/self/cmdline", "rb");
+        if (cf) {
+            size_t cn = fread(raw_cmd, 1, sizeof(raw_cmd) - 1, cf);
+            fclose(cf);
+            if (cn > 0 && raw_cmd[0] != '\0') {
+                char base_pkg[192] = {0};
+                size_t bi = 0;
+                for (size_t j = 0; j < cn && raw_cmd[j] != '\0' && raw_cmd[j] != ':' && bi < sizeof(base_pkg) - 1; j++) {
+                    base_pkg[bi++] = raw_cmd[j];
+                }
+                base_pkg[bi] = '\0';
+                if (strchr(base_pkg, '.') != NULL && strchr(base_pkg, '/') == NULL && strchr(base_pkg, '\\') == NULL) {
+                    unsigned int android_user = (unsigned int)(getuid() / 100000);
+                    char cache_dir[320] = {0};
+                    snprintf(cache_dir, sizeof(cache_dir), "/data/user/%u/%s/cache", android_user, base_pkg);
+                    mkdir(cache_dir, 0700);
+                    if (access(cache_dir, W_OK) == 0) {
+                        setenv("MESA_SHADER_CACHE_DIR", cache_dir, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    /* Early profile flags parsed before Mesa opens the Mali-G57 device */
     G99DeviceProfile prof = g99_detect_profile();
+    if (prof.type == PROFILE_PS2_EMU || prof.type == PROFILE_PS3_RSX) {
+        setenv("PAN_MESA_DEBUG", "noafbc", 0);
+    }
     if (prof.no_error) {
         setenv("MESA_NO_ERROR", "1", 0);
+    }
+    if (prof.submit_thread) {
+        setenv("MESA_VK_ENABLE_SUBMIT_THREAD", "1", 0);
     }
 }
 
