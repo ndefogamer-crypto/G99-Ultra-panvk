@@ -97,6 +97,7 @@ jobs:
             -Dplatforms=android \
             -Dplatform-sdk-version=28 \
             -Dandroid-stub=true \
+            -Dandroid-libbacktrace=disabled \
             -Dgallium-drivers= \
             -Dvulkan-drivers=panfrost \
             -Dglx=disabled \
