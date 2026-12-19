@@ -15,7 +15,7 @@ jobs:
       - name: Install Mesa Build Tools & Host CLC
         run: |
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config libdrm-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison llvm-20-dev libclang-20-dev libclc-20-dev spirv-tools libllvmspirvlib-20-dev
+          sudo apt-get install -y meson ninja-build pkg-config libdrm-dev python3-mako python3-yaml python3-ply glslang-tools zip flex bison llvm-22-dev libclang-22-dev libclc-22-dev spirv-tools libllvmspirvlib-22-dev
 
       - name: Build Host mesa_clc Tool
         run: |
