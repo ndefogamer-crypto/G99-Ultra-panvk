@@ -37,9 +37,9 @@ jobs:
             -Dinstall-precomp-compiler=true \
             -Dc_args="-Wno-error=int-conversion -Wno-int-conversion" \
             --prefix=/usr/local
-          ninja -C build-host src/compiler/clc/mesa_clc src/compiler/clc/vtn_bindgen2 src/panfrost/clc/panfrost_compile
+          ninja -C build-host src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/panfrost/clc/panfrost_compile
           sudo cp build-host/src/compiler/clc/mesa_clc /usr/local/bin/
-          sudo cp build-host/src/compiler/clc/vtn_bindgen2 /usr/local/bin/
+          sudo cp build-host/src/compiler/spirv/vtn_bindgen2 /usr/local/bin/
           sudo cp build-host/src/panfrost/clc/panfrost_compile /usr/local/bin/
 
       - name: Create Android Cross-File & Link Host DRM Headers
