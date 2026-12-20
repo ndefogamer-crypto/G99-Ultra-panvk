@@ -1,4 +1,4 @@
-name: Build G99 Ultra Universal PanVK v11
+name: Build G99 Ultra Universal PanVK v12
 
 on:
   workflow_dispatch:
@@ -172,20 +172,20 @@ jobs:
           cat <<EOF > out_driver/meta.json
           {
             "schemaVersion": 1,
-            "name": "G99 Ultra Universal PanVK v11 (Turnip-Grade Final)",
-            "description": "Cortex-A76 O3 Zero-Assert PanVK with smart 4G FOZ / 1G ZSTD cache, HyperOS auto-cache path, Turnip-grade Switch FP32+noafbc+fifo, PS2/PS3/PS4 guards, RTX 3060 PC spoof, and G99_MODE override.",
+            "name": "G99 Ultra Universal PanVK v12 (Self-Healing Turnip-Grade)",
+            "description": "Cortex-A76 O3 Zero-Assert PanVK with Game-Turbo thread priority, L1 RAM-pinned profile table, Self-Healing Crash Guard, smart 4G FOZ / 1G ZSTD cache, Xbox 360/Switch/PS2/PS3/PS4 isolation, RTX 3060 PC spoof, and G99_MODE/G99_BATTERY overrides.",
             "author": "ndefogamer-crypto",
-            "packageVersion": "11.0-Universal",
+            "packageVersion": "12.0-Universal",
             "vendor": "ARM / Mesa PanVK",
-            "driverVersion": "Universal-G99-v11",
+            "driverVersion": "Universal-G99-v12",
             "minApi": 28,
             "libraryName": "${SO_NAME}"
           }
           EOF
-          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v11.zip meta.json "$SO_NAME"
+          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v12.zip meta.json "$SO_NAME"
 
       - name: Upload Driver ZIP Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: G99_Ultra_Universal_PanVK_v11
-          path: G99_Ultra_Universal_PanVK_v11.zip
+          name: G99_Ultra_Universal_PanVK_v12
+          path: G99_Ultra_Universal_PanVK_v12.zip
