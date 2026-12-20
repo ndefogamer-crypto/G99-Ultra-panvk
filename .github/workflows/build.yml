@@ -128,7 +128,7 @@ jobs:
           endian = 'little'
           EOF
 
-      - name: Configure & Compile PanVK with Meson (ThinLTO + Cortex-A76 + Zero-Assert + ZSTD)
+      - name: Configure & Compile PanVK with Meson (Cortex-A76 + Zero-Assert + ZSTD)
         env:
           PKG_CONFIG_LIBDIR: /opt/android-deps/lib/pkgconfig
         run: |
@@ -155,8 +155,6 @@ jobs:
             -Dlibunwind=disabled \
             -Dshader-cache=enabled \
             -Db_ndebug=true \
-            -Db_lto=true \
-            -Db_lto_mode=thin \
             -Dc_args="-O3 -march=armv8.2-a+fp16+dotprod -mtune=cortex-a76 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
             -Dcpp_args="-O3 -march=armv8.2-a+fp16+dotprod -mtune=cortex-a76 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
             -Dc_link_args="-Wl,--allow-shlib-undefined" \
@@ -174,8 +172,8 @@ jobs:
           cat <<EOF > out_driver/meta.json
           {
             "schemaVersion": 1,
-            "name": "G99 Ultra Universal PanVK v14 (ThinLTO & Per-Game AI Memory)",
-            "description": "ThinLTO Cortex-A76 O3 Zero-Assert PanVK with 16-byte per-game Adaptive AI Memory, automatic-first G99_MODE (auto/off + Turnip compound modifiers), 4-tier Android/proot cache fallback, low-latency SurfaceFlinger fifo WSI, PS2/PS3/PS4/Switch/Xbox360/PC/Native-Port isolation, and G99_LOG diagnostics.",
+            "name": "G99 Ultra Universal PanVK v14 (Per-Game AI Memory & Turnip-Grade)",
+            "description": "Cortex-A76 O3 Zero-Assert PanVK with 16-byte per-game Adaptive AI Memory, automatic-first G99_MODE (auto/off + Turnip compound modifiers), 4-tier Android/proot cache fallback, low-latency SurfaceFlinger fifo WSI, PS2/PS3/PS4/Switch/Xbox360/PC/Native-Port isolation, and G99_LOG diagnostics.",
             "author": "ndefogamer-crypto",
             "packageVersion": "14.0-Universal",
             "vendor": "ARM / Mesa PanVK",
