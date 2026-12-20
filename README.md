@@ -2,7 +2,7 @@
 
 A port of Mesa's PanVK Vulkan driver to Arm Mali GPUs on stock Android, based on Mesa
 27.0.0-devel. It runs on the kernel driver the phone already has (Arm's kbase, `/dev/mali0`), so it
-needs no root and no custom kernel.
+needs no root and no custom kernel and mainlly focused on g99 devices /ultra
 
 ## Supported GPUs
 
