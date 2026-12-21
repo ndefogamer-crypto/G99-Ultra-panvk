@@ -1,4 +1,4 @@
-name: Build G99 Ultra Universal PanVK v15
+name: Build G99 Ultra Universal PanVK v16
 
 on:
   workflow_dispatch:
@@ -128,7 +128,7 @@ jobs:
           endian = 'little'
           EOF
 
-      - name: Configure & Compile PanVK with Meson (Cortex-A76 + Zero-Assert + ZSTD)
+      - name: Configure & Compile PanVK with Meson (Cortex-A76 + CRC + 64B-Align + Zero-Assert + ZSTD)
         env:
           PKG_CONFIG_LIBDIR: /opt/android-deps/lib/pkgconfig
         run: |
@@ -155,8 +155,8 @@ jobs:
             -Dlibunwind=disabled \
             -Dshader-cache=enabled \
             -Db_ndebug=true \
-            -Dc_args="-O3 -march=armv8.2-a+fp16+dotprod -mtune=cortex-a76 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
-            -Dcpp_args="-O3 -march=armv8.2-a+fp16+dotprod -mtune=cortex-a76 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
+            -Dc_args="-O3 -march=armv8.2-a+fp16+dotprod+crc -mtune=cortex-a76 -falign-functions=64 -falign-loops=64 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
+            -Dcpp_args="-O3 -march=armv8.2-a+fp16+dotprod+crc -mtune=cortex-a76 -falign-functions=64 -falign-loops=64 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
             -Dc_link_args="-Wl,--allow-shlib-undefined" \
             -Dcpp_link_args="-Wl,--allow-shlib-undefined" \
             -Dbuildtype=release \
@@ -172,20 +172,20 @@ jobs:
           cat <<EOF > out_driver/meta.json
           {
             "schemaVersion": 1,
-            "name": "G99 Ultra Universal PanVK v15 (Stutter-Proof & Switch Game Tiers)",
-            "description": "Cortex-A76 O3 Zero-Assert PanVK with dynamic 64MB/32MB RAM-aware shader cache pre-warmer, 2-thread efficiency-core shader throttling, proactive 16-byte per-game AI memory, Peanut/Cherry NCE + automatic FC 27 Frostbite/Anime/OpenWorld Switch tiers, and PS2/PS3/PS4/Xbox360/PC/Native-Port isolation.",
+            "name": "G99 Ultra Universal PanVK v16 (Shader-Proof, Resume-Boost & Thermal Guard)",
+            "description": "Cortex-A76 O3 CRC 64B-Aligned Zero-Assert PanVK with 3-Stage 16-byte Adaptive AI Memory, async-signal-safe SIGCONT resume re-boost, notification-shade swapchain retention, official Mesa 2-backup 4G FOZ ZSTD cache + RAM prefetch, charging-aware Thermal/Battery Guard, Switch FP32 sharp-pixel precision (FIFA 23 / FC 27), PC DXVK vs VKD3D DX12 split, and 85+ emulator profiles.",
             "author": "ndefogamer-crypto",
-            "packageVersion": "15.0-Universal",
+            "packageVersion": "16.0-Universal",
             "vendor": "ARM / Mesa PanVK",
-            "driverVersion": "Universal-G99-v15",
+            "driverVersion": "Universal-G99-v16",
             "minApi": 28,
             "libraryName": "${SO_NAME}"
           }
           EOF
-          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v15.zip meta.json "$SO_NAME"
+          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v16.zip meta.json "$SO_NAME"
 
       - name: Upload Driver ZIP Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: G99_Ultra_Universal_PanVK_v15
-          path: G99_Ultra_Universal_PanVK_v15.zip
+          name: G99_Ultra_Universal_PanVK_v16
+          path: G99_Ultra_Universal_PanVK_v16.zip
