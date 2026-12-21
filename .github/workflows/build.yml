@@ -1,4 +1,4 @@
-name: Build G99 Ultra Universal PanVK v16
+name: Build G99 Ultra Universal PanVK v17
 
 on:
   workflow_dispatch:
@@ -21,27 +21,9 @@ jobs:
 
       - name: Build & Install Host mesa_clc, vtn_bindgen2 & panfrost_compile
         run: |
-          meson setup build-host \
-            -Dplatforms= \
-            -Dgallium-drivers= \
-            -Dvulkan-drivers=panfrost \
-            -Dglx=disabled \
-            -Degl=disabled \
-            -Dopengl=false \
-            -Dgles1=disabled \
-            -Dgles2=disabled \
-            -Dxmlconfig=disabled \
-            -Dvalgrind=disabled \
-            -Dmesa-clc=enabled \
-            -Dprecomp-compiler=enabled \
-            -Dinstall-mesa-clc=true \
-            -Dinstall-precomp-compiler=true \
-            -Dc_args="-Wno-error=int-conversion -Wno-int-conversion" \
-            --prefix=/usr/local
+          meson setup build-host -Dplatforms= -Dgallium-drivers= -Dvulkan-drivers=panfrost -Dglx=disabled -Degl=disabled -Dopengl=false -Dgles1=disabled -Dgles2=disabled -Dxmlconfig=disabled -Dvalgrind=disabled -Dmesa-clc=enabled -Dprecomp-compiler=enabled -Dinstall-mesa-clc=true -Dinstall-precomp-compiler=true -Dc_args="-Wno-error=int-conversion -Wno-int-conversion" --prefix=/usr/local
           ninja -C build-host src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/panfrost/clc/panfrost_compile
-          sudo cp build-host/src/compiler/clc/mesa_clc /usr/local/bin/
-          sudo cp build-host/src/compiler/spirv/vtn_bindgen2 /usr/local/bin/
-          sudo cp build-host/src/panfrost/clc/panfrost_compile /usr/local/bin/
+          sudo cp build-host/src/compiler/clc/mesa_clc build-host/src/compiler/spirv/vtn_bindgen2 build-host/src/panfrost/clc/panfrost_compile /usr/local/bin/
 
       - name: Build Static Android ZSTD & Full DRM Stub
         run: |
@@ -128,39 +110,11 @@ jobs:
           endian = 'little'
           EOF
 
-      - name: Configure & Compile PanVK with Meson (Cortex-A76 + CRC + 64B-Align + Zero-Assert + ZSTD)
+      - name: Configure & Compile PanVK with Meson (Universal ARMv8.2-A + 64B-Align + Zero-Assert + ZSTD)
         env:
           PKG_CONFIG_LIBDIR: /opt/android-deps/lib/pkgconfig
         run: |
-          meson setup build-android \
-            --cross-file android-aarch64.txt \
-            -Dplatforms=android \
-            -Dplatform-sdk-version=28 \
-            -Dandroid-stub=true \
-            -Dandroid-libbacktrace=disabled \
-            -Dgallium-drivers= \
-            -Dvulkan-drivers=panfrost \
-            -Dglx=disabled \
-            -Degl=disabled \
-            -Dopengl=false \
-            -Dgles1=disabled \
-            -Dgles2=disabled \
-            -Dxmlconfig=disabled \
-            -Dvalgrind=disabled \
-            -Dmesa-clc=system \
-            -Dprecomp-compiler=system \
-            -Dllvm=disabled \
-            -Dzstd=enabled \
-            -Dexpat=disabled \
-            -Dlibunwind=disabled \
-            -Dshader-cache=enabled \
-            -Db_ndebug=true \
-            -Dc_args="-O3 -march=armv8.2-a+fp16+dotprod+crc -mtune=cortex-a76 -falign-functions=64 -falign-loops=64 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
-            -Dcpp_args="-O3 -march=armv8.2-a+fp16+dotprod+crc -mtune=cortex-a76 -falign-functions=64 -falign-loops=64 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" \
-            -Dc_link_args="-Wl,--allow-shlib-undefined" \
-            -Dcpp_link_args="-Wl,--allow-shlib-undefined" \
-            -Dbuildtype=release \
-            -Dstrip=false
+          meson setup build-android --cross-file android-aarch64.txt -Dplatforms=android -Dplatform-sdk-version=28 -Dandroid-stub=true -Dandroid-libbacktrace=disabled -Dgallium-drivers= -Dvulkan-drivers=panfrost -Dglx=disabled -Degl=disabled -Dopengl=false -Dgles1=disabled -Dgles2=disabled -Dxmlconfig=disabled -Dvalgrind=disabled -Dmesa-clc=system -Dprecomp-compiler=system -Dllvm=disabled -Dzstd=enabled -Dexpat=disabled -Dlibunwind=disabled -Dshader-cache=enabled -Db_ndebug=true -Dc_args="-O3 -march=armv8.2-a+fp16+dotprod -mtune=cortex-a76 -falign-functions=64 -falign-loops=64 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" -Dcpp_args="-O3 -march=armv8.2-a+fp16+dotprod -mtune=cortex-a76 -falign-functions=64 -falign-loops=64 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -Wno-error=int-conversion -Wno-int-conversion" -Dc_link_args="-Wl,--allow-shlib-undefined" -Dcpp_link_args="-Wl,--allow-shlib-undefined" -Dbuildtype=release -Dstrip=false
           ninja -C build-android
 
       - name: Package Adrenotools Driver ZIP
@@ -172,20 +126,20 @@ jobs:
           cat <<EOF > out_driver/meta.json
           {
             "schemaVersion": 1,
-            "name": "G99 Ultra Universal PanVK v16 (Shader-Proof, Resume-Boost & Thermal Guard)",
-            "description": "Cortex-A76 O3 CRC 64B-Aligned Zero-Assert PanVK with 3-Stage 16-byte Adaptive AI Memory, async-signal-safe SIGCONT resume re-boost, notification-shade swapchain retention, official Mesa 2-backup 4G FOZ ZSTD cache + RAM prefetch, charging-aware Thermal/Battery Guard, Switch FP32 sharp-pixel precision (FIFA 23 / FC 27), PC DXVK vs VKD3D DX12 split, and 85+ emulator profiles.",
+            "name": "G99 Ultra Universal PanVK v17 (MC1/MC2 Auto-Silicon, 5-Signal AI & PLGP/Switch Hybrid)",
+            "description": "Universal Mali-G57 MC1/MC2 PanVK with 5-Signal 16-byte Predictive AI, Cherry/Peanut NCE Hybrid (noafbc,nocrc,gofaster + FP32), priority-sorted 8MB/64MB FOZ RAM pre-warmer, triple-buffered WSI, SIGCONT resume re-boost, multi-zone thermal guard, and 85+ version-immune emulator profiles.",
             "author": "ndefogamer-crypto",
-            "packageVersion": "16.0-Universal",
+            "packageVersion": "17.0-Universal",
             "vendor": "ARM / Mesa PanVK",
-            "driverVersion": "Universal-G99-v16",
+            "driverVersion": "Universal-G99-v17",
             "minApi": 28,
             "libraryName": "${SO_NAME}"
           }
           EOF
-          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v16.zip meta.json "$SO_NAME"
+          cd out_driver && zip -r ../G99_Ultra_Universal_PanVK_v17.zip meta.json "$SO_NAME"
 
       - name: Upload Driver ZIP Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: G99_Ultra_Universal_PanVK_v16
-          path: G99_Ultra_Universal_PanVK_v16.zip
+          name: G99_Ultra_Universal_PanVK_v17
+          path: G99_Ultra_Universal_PanVK_v17.zip
