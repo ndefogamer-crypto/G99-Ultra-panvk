@@ -16,6 +16,7 @@
 #include <fcntl.h>
 #include <time.h>
 #include <dirent.h>
+#include <signal.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
@@ -29,10 +30,9 @@ typedef enum {
     PROFILE_UNIVERSAL_SAFE = 0,
     PROFILE_NATIVE_PORT,
     PROFILE_PC_DXVK,
+    PROFILE_PC_VKD3D,
     PROFILE_PS4_EMU,
     PROFILE_SWITCH_EMU,
-    PROFILE_SWITCH_FAST,
-    PROFILE_SWITCH_OPENWORLD,
     PROFILE_XBOX360_XENOS,
     PROFILE_PS3_RSX,
     PROFILE_PS2_EMU,
@@ -61,7 +61,8 @@ typedef struct __attribute__((packed)) {
     uint8_t stutters;
     uint8_t clean_runs;
     uint8_t active;
-    uint32_t pad;
+    uint8_t tier; /* 0 = Stage 0 Header Warm, 1 = Stage 1 Full Shader-Proof Warm Carry & Thermal Guard */
+    uint8_t pad;
     uint32_t start_sec;
 } G99AdaptiveMem;
 
@@ -87,11 +88,16 @@ static const G99LookupEntry G99_PROFILE_TABLE[] = {
     { "darkos",      { PROFILE_PC_DXVK,         0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
     { "termux",      { PROFILE_PC_DXVK,         0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
     { "pluvia",      { PROFILE_PC_DXVK,         0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "exagear",     { PROFILE_PC_DXVK,         0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "box64",       { PROFILE_PC_DXVK,         0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
+    { "fex",         { PROFILE_PC_DXVK,         0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
     { ".exe",        { PROFILE_PC_DXVK,         0x10DE, 0x2504, "NVIDIA GeForce RTX 3060",       1, 1, 1, 1 } },
     { "shadps4",     { PROFILE_PS4_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
     { "bachata",     { PROFILE_PS4_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
     { "onrps4",      { PROFILE_PS4_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
     { "kiteps4",     { PROFILE_PS4_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
+    { "fpps4",       { PROFILE_PS4_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
+    { "kyty",        { PROFILE_PS4_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)",  1, 1, 0, 0 } },
     { "xenia",       { PROFILE_XBOX360_XENOS,   0x13B5, 0x9090, "Mali-G57 MC2 (X360 Xenos FP32)",0, 1, 1, 1 } },
     { "ax360e",      { PROFILE_XBOX360_XENOS,   0x13B5, 0x9090, "Mali-G57 MC2 (X360 Xenos FP32)",0, 1, 1, 1 } },
     { "xbox360",     { PROFILE_XBOX360_XENOS,   0x13B5, 0x9090, "Mali-G57 MC2 (X360 Xenos FP32)",0, 1, 1, 1 } },
@@ -106,9 +112,10 @@ static const G99LookupEntry G99_PROFILE_TABLE[] = {
     { "aethersx2",   { PROFILE_PS2_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
     { "nethersx2",   { PROFILE_PS2_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
     { "pcsx2",       { PROFILE_PS2_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
+    { "damonps2",    { PROFILE_PS2_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
     { "play!",       { PROFILE_PS2_EMU,         0x13B5, 0x9090, "Mali-G57 MC2 (PS2 GS FP32)",    0, 1, 1, 1 } },
-    { "peanut",      { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch NCE)",     0, 1, 0, 0 } },
-    { "cherry",      { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch NCE)",     0, 1, 0, 0 } },
+    { "peanut",      { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch NCE FP32)",0, 1, 0, 0 } },
+    { "cherry",      { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch NCE FP32)",0, 1, 0, 0 } },
     { "eden",        { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
     { "yuzu",        { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
     { "sudachi",     { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
@@ -123,10 +130,12 @@ static const G99LookupEntry G99_PROFILE_TABLE[] = {
     { "eggns",       { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
     { "suyu",        { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
     { "torzu",       { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
+    { "ziunx",       { PROFILE_SWITCH_EMU,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)",  0, 1, 0, 0 } },
     { "xemu",        { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "cxbx",        { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "xbx",         { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "duckstation", { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "epsxe",       { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "vita3k",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "mucore",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "hakux",       { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
@@ -137,6 +146,7 @@ static const G99LookupEntry G99_PROFILE_TABLE[] = {
     { "lime3ds",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "azahar",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "borked3ds",   { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "mandarine",   { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "melonds",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "drastic",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "ppsspp",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
@@ -144,39 +154,16 @@ static const G99LookupEntry G99_PROFILE_TABLE[] = {
     { "flycast",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "redream",     { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "yaba",        { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
+    { "kronos",      { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "retroarch",   { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } },
     { "lemuroid",    { PROFILE_VITA_XBOX_RETRO, 0x13B5, 0x9090, "Mali-G57 MC2 (Retro Fast)",    1, 1, 1, 1 } }
 };
 
-/* Switch Sub-Profiles: Sports/Frostbite & Anime/UE4 (FP16 + 4G FOZ) vs. Open-World (FP32 + 4G FOZ) */
-static const G99LookupEntry G99_SWITCH_GAME_TABLE[] = {
-    { "fc 27",        { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Frostbite)", 1, 1, 0, 0 } },
-    { "fc27",         { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Frostbite)", 1, 1, 0, 0 } },
-    { "fc 26",        { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Frostbite)", 1, 1, 0, 0 } },
-    { "fc26",         { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Frostbite)", 1, 1, 0, 0 } },
-    { "fc 25",        { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Frostbite)", 1, 1, 0, 0 } },
-    { "fc 24",        { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Frostbite)", 1, 1, 0, 0 } },
-    { "ea sports fc", { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Frostbite)", 1, 1, 0, 0 } },
-    { "fifa",         { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Frostbite)", 1, 1, 0, 0 } },
-    { "frostbite",    { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Frostbite)", 1, 1, 0, 0 } },
-    { "naruto",       { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Anime FP16)",1, 1, 0, 0 } },
-    { "dragon ball",  { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Anime FP16)",1, 1, 0, 0 } },
-    { "dragonball",   { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Anime FP16)",1, 1, 0, 0 } },
-    { "demon slayer", { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Anime FP16)",1, 1, 0, 0 } },
-    { "persona 5",    { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Anime FP16)",1, 1, 0, 0 } },
-    { "sonic",        { PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch UE4 FP16)",  1, 1, 0, 0 } },
-    { "monster hunter",{PROFILE_SWITCH_FAST,      0x13B5, 0x9090, "Mali-G57 MC2 (Switch Fast FP16)", 1, 1, 0, 0 } },
-    { "zelda",        { PROFILE_SWITCH_OPENWORLD, 0x13B5, 0x9090, "Mali-G57 MC2 (Switch OpenWorld)", 0, 1, 0, 0 } },
-    { "breath of the",{ PROFILE_SWITCH_OPENWORLD, 0x13B5, 0x9090, "Mali-G57 MC2 (Switch OpenWorld)", 0, 1, 0, 0 } },
-    { "tears of the", { PROFILE_SWITCH_OPENWORLD, 0x13B5, 0x9090, "Mali-G57 MC2 (Switch OpenWorld)", 0, 1, 0, 0 } },
-    { "mario odyssey",{ PROFILE_SWITCH_OPENWORLD, 0x13B5, 0x9090, "Mali-G57 MC2 (Switch OpenWorld)", 0, 1, 0, 0 } },
-    { "mario kart",   { PROFILE_SWITCH_OPENWORLD, 0x13B5, 0x9090, "Mali-G57 MC2 (Switch OpenWorld)", 0, 1, 0, 0 } },
-    { "red dead",     { PROFILE_SWITCH_OPENWORLD, 0x13B5, 0x9090, "Mali-G57 MC2 (Switch OpenWorld)", 0, 1, 0, 0 } },
-    { "witcher",      { PROFILE_SWITCH_OPENWORLD, 0x13B5, 0x9090, "Mali-G57 MC2 (Switch OpenWorld)", 0, 1, 0, 0 } }
-};
-
-static int g99_ai_recover_compat = 0;
-static int g99_ai_promote_foz = 0;
+static int g99_ai_stage = 0;
+static int g99_thermal_guard = 0;
+static int g99_bat_temp_decideg = 0;
+static int g99_resume_prio = -2;
+static size_t g99_prefetched_bytes = 0;
 static int g99_log_written = 0;
 static char g99_app_cache_dir[320] = {0};
 static char g99_mem_file_path[360] = {0};
@@ -199,8 +186,43 @@ static inline void g99_restore_all_cores(void) {
 #endif
 }
 
-/* Dynamic RAM-Scaling Shader Cache Pre-Warmer (64MB if >=1.8GB free, 32MB if 1.1-1.8GB, 0MB if <1.1GB) */
-static inline size_t g99_prewarm_shader_cache(const char *cache_dir) {
+/* Async-Signal-Safe SIGCONT Handler: restores priority & 8-core affinity on app resume */
+static void g99_resume_handler(int sig) {
+    (void)sig;
+    int saved_errno = errno;
+    (void)setpriority(PRIO_PROCESS, 0, g99_resume_prio);
+    g99_restore_all_cores();
+    errno = saved_errno;
+}
+
+static inline int g99_read_sysfs_int(const char *path, int fallback) {
+    FILE *f = fopen(path, "r");
+    if (!f) return fallback;
+    int val = fallback;
+    if (fscanf(f, "%d", &val) != 1) val = fallback;
+    fclose(f);
+    return val;
+}
+
+static inline int g99_check_thermal_battery(void) {
+    int cap = g99_read_sysfs_int("/sys/class/power_supply/battery/capacity", 100);
+    int temp = g99_read_sysfs_int("/sys/class/power_supply/battery/temp", 320);
+    g99_bat_temp_decideg = temp;
+    int discharging = 1;
+    FILE *sf = fopen("/sys/class/power_supply/battery/status", "r");
+    if (sf) {
+        char st[32] = {0};
+        if (fgets(st, sizeof(st), sf) != NULL && strncasecmp(st, "Discharging", 11) != 0) {
+            discharging = 0;
+        }
+        fclose(sf);
+    }
+    if (temp >= 410 || (discharging && cap <= 20)) return 1;
+    return 0;
+}
+
+/* RAM-Aware Cache Pre-Warmer: 4MB index header in Stage 0; 64MB (>=1.8GB free) or 32MB (1.1-1.8GB) in Stage 1 */
+static inline size_t g99_prewarm_shader_cache(const char *cache_dir, int full_warm) {
     if (cache_dir == NULL || cache_dir[0] == '\0') return 0;
     uint64_t avail_kb = 0;
     FILE *mf = fopen("/proc/meminfo", "r");
@@ -214,10 +236,11 @@ static inline size_t g99_prewarm_shader_cache(const char *cache_dir) {
         }
         fclose(mf);
     }
-    size_t budget = 0;
-    if (avail_kb >= 1800000ULL) budget = 64U * 1024U * 1024U;
-    else if (avail_kb >= 1100000ULL) budget = 32U * 1024U * 1024U;
-    else return 0;
+    if (avail_kb < 1100000ULL) return 0;
+    size_t budget = 4U * 1024U * 1024U;
+    if (full_warm) {
+        budget = (avail_kb >= 1800000ULL) ? (64U * 1024U * 1024U) : (32U * 1024U * 1024U);
+    }
 
     DIR *d = opendir(cache_dir);
     if (!d) return 0;
@@ -287,6 +310,7 @@ typedef struct {
     int mod_rtx;
     int mod_wsi;
     int mod_cache;
+    int mod_fast;
 } G99ModeFlags;
 
 static inline G99ModeFlags g99_parse_mode_flags(void) {
@@ -324,6 +348,7 @@ static inline G99ModeFlags g99_parse_mode_flags(void) {
         else if (strcasecmp(tok, "mailbox") == 0) f.mod_wsi = 2;
         else if (strcasecmp(tok, "foz") == 0) f.mod_cache = 1;
         else if (strcasecmp(tok, "singlefile") == 0) f.mod_cache = 2;
+        else if (strcasecmp(tok, "gofaster") == 0) f.mod_fast = 1;
         tok = strtok_r(NULL, ",; ", &saveptr);
     }
     return f;
@@ -341,7 +366,7 @@ static inline void g99_apply_mode_modifiers(G99DeviceProfile *p, const G99ModeFl
     }
 }
 
-static inline void g99_write_diagnostic_log(const G99DeviceProfile *prof, const G99ModeFlags *f, int ai_rec, int ai_foz) {
+static inline void g99_write_diagnostic_log(const G99DeviceProfile *prof, const G99ModeFlags *f, int ai_stage, int therm) {
     const char *log_env = getenv("G99_LOG");
     if (log_env == NULL || log_env[0] != '1') return;
     if (__atomic_exchange_n(&g99_log_written, 1, __ATOMIC_ACQ_REL) != 0) return;
@@ -356,18 +381,19 @@ static inline void g99_write_diagnostic_log(const G99DeviceProfile *prof, const 
         const char *db_env = getenv("MESA_DISK_CACHE_DATABASE");
         const char *sf_env = getenv("MESA_DISK_CACHE_SINGLE_FILE");
         fprintf(lf,
-                "G99 Ultra Universal PanVK v15 Diagnostic\n"
+                "G99 Ultra Universal PanVK v16 Diagnostic\n"
                 "Device Name    : %s\nVendor/Device  : 0x%04X / 0x%04X\n"
-                "Profile ID     : %d (preset=%d, ai_recover=%d, ai_foz=%d)\n"
-                "Shader Math    : %s\nAFBC State     : %s\nSubmit Thread  : %s\n"
-                "Cache Backend  : %s\nMemory Slot    : %s\n",
+                "Profile ID     : %d (preset=%d, ai_stage=%d, thermal_guard=%d, temp=%.1fC)\n"
+                "Shader Math    : %s\nPan Debug      : %s\nSubmit Thread  : %s\n"
+                "Cache Backend  : %s (prefetched=%u MB)\nMemory Slot    : %s\n",
                 prof->device_name, prof->vendor_id, prof->device_id,
-                (int)prof->type, f->base_preset, ai_rec, ai_foz,
+                (int)prof->type, f->base_preset, ai_stage, therm, (double)g99_bat_temp_decideg / 10.0,
                 prof->force_fp16 ? "FP16 Fast" : "FP32 Strict",
-                (pan_dbg && strstr(pan_dbg, "noafbc")) ? "Disabled (noafbc)" : "Enabled (Full AFBC)",
+                pan_dbg ? pan_dbg : "Default (Full AFBC)",
                 prof->submit_thread ? "Async Background" : "Low-Latency Direct",
-                (db_env && db_env[0] == '1') ? "4G FOZ ZSTD Database" :
+                (db_env && db_env[0] == '1') ? "4G FOZ ZSTD (2-Backup)" :
                 ((sf_env && sf_env[0] == '1') ? "1G Single-File ZSTD" : "Standard ZSTD"),
+                (unsigned int)(g99_prefetched_bytes / (1024U * 1024U)),
                 g99_mem_file_path[0] ? g99_mem_file_path : "none");
         fclose(lf);
     }
@@ -388,10 +414,9 @@ static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_nam
     char vk_buf[512] = {0};
     size_t out_idx = 0;
     G99ModeFlags mf = g99_parse_mode_flags();
-    int ai_rec = __atomic_load_n(&g99_ai_recover_compat, __ATOMIC_ACQUIRE);
-    int ai_foz = __atomic_load_n(&g99_ai_promote_foz, __ATOMIC_ACQUIRE);
+    int stage = __atomic_load_n(&g99_ai_stage, __ATOMIC_ACQUIRE);
+    int therm = __atomic_load_n(&g99_thermal_guard, __ATOMIC_ACQUIRE);
     size_t table_count = sizeof(G99_PROFILE_TABLE) / sizeof(G99_PROFILE_TABLE[0]);
-    size_t sw_count = sizeof(G99_SWITCH_GAME_TABLE) / sizeof(G99_SWITCH_GAME_TABLE[0]);
 
     if (mf.disabled) {
         G99DeviceProfile stock_p = { PROFILE_UNIVERSAL_SAFE, 0x13B5, 0x9090, "ARM Mali-G57 MC2 (PanVK Stock)", 0, 0, 0, 0 };
@@ -419,7 +444,7 @@ static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_nam
         resolved = p; goto apply_mods;
     }
     if (mf.base_preset == 6) {
-        G99DeviceProfile p = { PROFILE_SWITCH_EMU, 0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip)", 0, 1, 0, 0 };
+        G99DeviceProfile p = { PROFILE_SWITCH_EMU, 0x13B5, 0x9090, "Mali-G57 MC2 (Switch Turnip FP32)", 0, 1, 0, 0 };
         resolved = p; goto apply_mods;
     }
     if (mf.base_preset == 7) {
@@ -434,8 +459,8 @@ static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_nam
         G99DeviceProfile p = { PROFILE_PS4_EMU, 0x13B5, 0x9090, "Mali-G57 MC2 (PS4 GCN Tuned)", 1, 1, 0, 0 };
         resolved = p; goto apply_mods;
     }
-    if (ai_rec) {
-        G99DeviceProfile p = { PROFILE_SWITCH_EMU, 0x13B5, 0x9090, "Mali-G57 MC2 (G99 AI Safe Recovery)", 0, 1, 0, 0 };
+    if (stage == 2) {
+        G99DeviceProfile p = { PROFILE_SWITCH_EMU, 0x13B5, 0x9090, "Mali-G57 MC2 (G99 AI Crash-Shield)", 0, 1, 0, 0 };
         resolved = p; goto apply_mods;
     }
 
@@ -470,7 +495,7 @@ static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_nam
         }
     }
 
-    if (vk_app_name != NULL || vk_engine_name != NULL) {
+    if (resolved.type != PROFILE_NATIVE_PORT && (vk_app_name != NULL || vk_engine_name != NULL)) {
         out_idx = 0;
         const char *vk_inputs[2] = { vk_engine_name, vk_app_name };
         for (int v = 0; v < 2; v++) {
@@ -484,27 +509,21 @@ static inline G99DeviceProfile g99_detect_profile_with_vk(const char *vk_app_nam
         }
         vk_buf[out_idx] = '\0';
 
-        /* Switch Per-Game Tier Detection (FC 27 / Frostbite / Anime FP16 vs. Open-World FP32) */
-        if (resolved.type == PROFILE_SWITCH_EMU) {
-            for (size_t s = 0; s < sw_count; s++) {
-                if (strstr(vk_buf, G99_SWITCH_GAME_TABLE[s].keyword) != NULL ||
-                    strstr(cmd_buf, G99_SWITCH_GAME_TABLE[s].keyword) != NULL) {
-                    resolved = G99_SWITCH_GAME_TABLE[s].profile;
-                    goto apply_mods;
-                }
+        if (strstr(vk_buf, "vkd3d") != NULL) {
+            G99DeviceProfile dx12 = { PROFILE_PC_VKD3D, 0x10DE, 0x2504, "NVIDIA GeForce RTX 3060 (DX12 FP32)", 0, 1, 1, 1 };
+            resolved = dx12;
+            goto apply_mods;
+        }
+        for (size_t i = 0; i < table_count; i++) {
+            if (strstr(vk_buf, G99_PROFILE_TABLE[i].keyword) != NULL) {
+                resolved = G99_PROFILE_TABLE[i].profile;
+                goto apply_mods;
             }
-        } else if (resolved.type != PROFILE_NATIVE_PORT) {
-            for (size_t i = 0; i < table_count; i++) {
-                if (strstr(vk_buf, G99_PROFILE_TABLE[i].keyword) != NULL) {
-                    resolved = G99_PROFILE_TABLE[i].profile;
-                    goto apply_mods;
-                }
-            }
-            if (resolved.type == PROFILE_UNIVERSAL_SAFE &&
-                (strstr(vk_buf, "dxvk") || strstr(vk_buf, "vkd3d") || strstr(vk_buf, "zink") || strstr(vk_buf, "wine"))) {
-                G99DeviceProfile pc = { PROFILE_PC_DXVK, 0x10DE, 0x2504, "NVIDIA GeForce RTX 3060", 1, 1, 1, 1 };
-                resolved = pc;
-            }
+        }
+        if (resolved.type == PROFILE_UNIVERSAL_SAFE &&
+            (strstr(vk_buf, "dxvk") || strstr(vk_buf, "zink") || strstr(vk_buf, "wine"))) {
+            G99DeviceProfile pc = { PROFILE_PC_DXVK, 0x10DE, 0x2504, "NVIDIA GeForce RTX 3060", 1, 1, 1, 1 };
+            resolved = pc;
         }
     }
 
@@ -515,14 +534,8 @@ finalize_profile:
     if (!mf.disabled) {
         if (resolved.no_error) setenv("MESA_NO_ERROR", "1", 0);
         if (resolved.submit_thread) setenv("MESA_VK_ENABLE_SUBMIT_THREAD", "1", 0);
-        if (resolved.type == PROFILE_SWITCH_FAST || resolved.type == PROFILE_SWITCH_OPENWORLD) {
-            setenv("MESA_SHADER_CACHE_MAX_SIZE", "4G", 1);
-            setenv("MESA_GLSL_CACHE_MAX_SIZE", "4G", 1);
-            setenv("MESA_DISK_CACHE_DATABASE", "1", 1);
-            unsetenv("MESA_DISK_CACHE_SINGLE_FILE");
-        }
     }
-    g99_write_diagnostic_log(&resolved, &mf, ai_rec, ai_foz);
+    g99_write_diagnostic_log(&resolved, &mf, stage, therm);
     cached_profile = resolved;
     __atomic_store_n(&is_cached, 1, __ATOMIC_RELEASE);
     return cached_profile;
@@ -540,20 +553,32 @@ static void g99_driver_bootstrap(void) {
         return;
     }
 
-    (void)setpriority(PRIO_PROCESS, 0, (mf.base_preset == 4) ? 2 : -4);
-    (void)mlock(G99_PROFILE_TABLE, sizeof(G99_PROFILE_TABLE));
-    (void)mlock(G99_SWITCH_GAME_TABLE, sizeof(G99_SWITCH_GAME_TABLE));
+    int therm = g99_check_thermal_battery();
+    __atomic_store_n(&g99_thermal_guard, therm, __ATOMIC_RELEASE);
+    int cool_active = (mf.base_preset == 4 || therm == 1);
+    g99_resume_prio = cool_active ? 2 : -2;
 
+    (void)setpriority(PRIO_PROCESS, 0, g99_resume_prio);
+    (void)mlock(G99_PROFILE_TABLE, sizeof(G99_PROFILE_TABLE));
+
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = g99_resume_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_RESTART;
+    (void)sigaction(SIGCONT, &sa, NULL);
+
+    /* Official Upstream Mesa & Khronos Loader Variables */
     setenv("PAN_I_WANT_A_BROKEN_VULKAN_DRIVER", "1", 0);
     setenv("NIR_DEBUG", "novalidate", 0);
     setenv("MESA_VK_WSI_PRESENT_MODE", (mf.mod_wsi == 2) ? "mailbox" : "fifo", 0);
+    setenv("MESA_VK_WSI_FORCE_SWAPCHAIN_TO_CURRENT_EXTENT", "1", 0);
+    setenv("MESA_VK_WSI_FORCE_BGRA8_UNORM", "1", 0);
     setenv("MESA_VK_IGNORE_CONFORMANCE_WARNING", "1", 0);
     setenv("MESA_VK_ABORT_ON_DEVICE_LOSS", "0", 0);
     setenv("VK_LOADER_LAYERS_DISABLE", "~implicit~", 0);
     setenv("MESA_SHADER_CACHE_DISABLE", "false", 1);
     setenv("MESA_GLSL_CACHE_DISABLE", "false", 1);
-    setenv("MESA_SHADER_CACHE_DISABLE_CLEANUP", "1", 0);
-    setenv("MESA_SHADER_CACHE_MAX_THREADS", "2", 0);
     setenv("VK_LOADER_DEBUG", "none", 0);
     setenv("MESA_EXTENSION_MAX_YEAR", "2026", 0);
 
@@ -598,7 +623,7 @@ static void g99_driver_bootstrap(void) {
             }
 
             if (g99_app_cache_dir[0] != '\0' && !is_subprocess) {
-                (void)g99_prewarm_shader_cache(g99_app_cache_dir);
+                int full_warm = 0;
                 if (mf.base_preset == 0) {
                     uint32_t game_hash = g99_fnv1a_cmdline(raw_cmd, cn);
                     snprintf(g99_mem_file_path, sizeof(g99_mem_file_path), "%s/g99_mem_%08x.bin", g99_app_cache_dir, game_hash);
@@ -616,15 +641,15 @@ static void g99_driver_bootstrap(void) {
                         }
                     }
                     mem.magic = G99_MEM_MAGIC;
+                    int stage = (mem.tier == 1 || mem.stutters >= 1) ? 1 : 0;
                     if (mem.active == 1) {
                         if (mem.crashes < 250) mem.crashes++;
-                        __atomic_store_n(&g99_ai_recover_compat, 1, __ATOMIC_RELEASE);
+                        stage = 2;
                     } else if (mem.crashes > 0) {
-                        __atomic_store_n(&g99_ai_recover_compat, 1, __ATOMIC_RELEASE);
+                        stage = 2;
                     }
-                    if (mem.stutters >= 1) {
-                        __atomic_store_n(&g99_ai_promote_foz, 1, __ATOMIC_RELEASE);
-                    }
+                    if (stage == 1) full_warm = 1;
+                    __atomic_store_n(&g99_ai_stage, stage, __ATOMIC_RELEASE);
                     struct timespec ts;
                     if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
                         mem.start_sec = (uint32_t)ts.tv_sec;
@@ -636,37 +661,41 @@ static void g99_driver_bootstrap(void) {
                         close(mfd);
                     }
                 }
+                g99_prefetched_bytes = g99_prewarm_shader_cache(g99_app_cache_dir, full_warm);
             }
         }
     }
 
+    int cur_stage = __atomic_load_n(&g99_ai_stage, __ATOMIC_ACQUIRE);
     G99DeviceProfile prof = g99_detect_profile();
-    int use_foz = (prof.type == PROFILE_NATIVE_PORT || prof.type == PROFILE_PC_DXVK ||
-                   prof.type == PROFILE_SWITCH_FAST || prof.type == PROFILE_SWITCH_OPENWORLD ||
-                   mf.base_preset == 2 || mf.base_preset == 3 || mf.base_preset == 5 ||
-                   __atomic_load_n(&g99_ai_promote_foz, __ATOMIC_ACQUIRE));
-    if (mf.mod_cache == 1) use_foz = 1;
-    else if (mf.mod_cache == 2) use_foz = 0;
 
-    if (use_foz) {
-        setenv("MESA_SHADER_CACHE_MAX_SIZE", "4G", 0);
-        setenv("MESA_GLSL_CACHE_MAX_SIZE", "4G", 0);
-        setenv("MESA_DISK_CACHE_DATABASE", "1", 0);
-    } else {
+    if (mf.mod_cache == 2) {
         setenv("MESA_SHADER_CACHE_MAX_SIZE", "1G", 0);
         setenv("MESA_GLSL_CACHE_MAX_SIZE", "1G", 0);
         setenv("MESA_DISK_CACHE_SINGLE_FILE", "1", 0);
+    } else {
+        setenv("MESA_SHADER_CACHE_MAX_SIZE", "4G", 0);
+        setenv("MESA_GLSL_CACHE_MAX_SIZE", "4G", 0);
+        setenv("MESA_DISK_CACHE_DATABASE", "1", 0);
+        setenv("MESA_DISK_CACHE_DATABASE_NUM_BACKUPS", "2", 0);
+        setenv("MESA_DISK_CACHE_COMBINE_RW_WITH_RO_FOZ", "1", 0);
     }
 
-    int disable_afbc = (prof.type == PROFILE_SWITCH_EMU || prof.type == PROFILE_SWITCH_FAST ||
-                        prof.type == PROFILE_SWITCH_OPENWORLD || prof.type == PROFILE_XBOX360_XENOS ||
+    int disable_afbc = (prof.type == PROFILE_SWITCH_EMU || prof.type == PROFILE_XBOX360_XENOS ||
                         prof.type == PROFILE_PS2_EMU || prof.type == PROFILE_PS3_RSX ||
+                        prof.type == PROFILE_PC_VKD3D ||
                         mf.base_preset == 1 || mf.base_preset == 6 || mf.base_preset == 7 || mf.base_preset == 8 ||
-                        __atomic_load_n(&g99_ai_recover_compat, __ATOMIC_ACQUIRE));
+                        cur_stage == 2);
     if (mf.mod_afbc == -1) disable_afbc = 1;
     else if (mf.mod_afbc == 1) disable_afbc = 0;
 
-    if (disable_afbc) setenv("PAN_MESA_DEBUG", "noafbc", 0);
+    if (disable_afbc) {
+        setenv("PAN_MESA_DEBUG", "noafbc", 0);
+    } else if (mf.mod_fast == 1 || prof.type == PROFILE_NATIVE_PORT ||
+               prof.type == PROFILE_PC_DXVK || prof.type == PROFILE_VITA_XBOX_RETRO) {
+        setenv("PAN_MESA_DEBUG", "gofaster", 0);
+    }
+
     if (prof.no_error) setenv("MESA_NO_ERROR", "1", 0);
     if (prof.submit_thread) setenv("MESA_VK_ENABLE_SUBMIT_THREAD", "1", 0);
 }
@@ -686,12 +715,17 @@ static void g99_driver_shutdown(void) {
             if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
                 elapsed = (uint32_t)ts.tv_sec - mem.start_sec;
             }
+            int exit_temp = g99_read_sysfs_int("/sys/class/power_supply/battery/temp", 320);
             mem.active = 0;
-            if (elapsed < 45U) {
+            if (elapsed < 120U) {
                 if (mem.stutters < 250) mem.stutters++;
+                mem.tier = 1;
                 mem.clean_runs = 0;
-            } else if (elapsed >= 60U) {
+            } else {
                 if (mem.clean_runs < 250) mem.clean_runs++;
+                if (exit_temp >= 430 || elapsed >= 2700U) {
+                    mem.tier = 1;
+                }
                 if (mem.clean_runs >= 2 && mem.crashes > 0) {
                     mem.crashes = 0;
                 }
